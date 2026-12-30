@@ -1,0 +1,288 @@
+import { Onest_400Regular } from '@expo-google-fonts/onest/400Regular';
+import { Onest_500Medium } from '@expo-google-fonts/onest/500Medium';
+import { Onest_600SemiBold } from '@expo-google-fonts/onest/600SemiBold';
+import { Onest_700Bold } from '@expo-google-fonts/onest/700Bold';
+import { Onest_800ExtraBold } from '@expo-google-fonts/onest/800ExtraBold';
+import { useFonts } from 'expo-font';
+import { StatusBar } from 'expo-status-bar';
+import React, { useCallback, useEffect, useRef, useState } from 'react';
+import { Alert, AppState, BackHandler, Linking, Platform, Pressable, View } from 'react-native';
+import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
+
+import { demoResults, demoState } from './src/demo';
+import { askPermission, handleChanges, hasPermission, reschedule, startBackground, stopBackground, testReminder } from './src/notify';
+import { LoginScreen, PremiumScreen, ResultsScreen, SettingsScreen, TodayScreen, WeekScreen } from './src/screens';
+import { api, ApiError, DEFAULT_SETTINGS, saved, token } from './src/store';
+import { TEXTS } from './src/texts';
+import type { Lang, Results, Settings, Site, State } from './src/types';
+import { C, Icon, T } from './src/ui';
+
+type Tab = 'today' | 'week' | 'results' | 'settings';
+
+const codeOf = (error: unknown) => (error instanceof ApiError ? error.code : 'other');
+
+export default function App() {
+  const [fonts, fontError] = useFonts({ Onest_400Regular, Onest_500Medium, Onest_600SemiBold, Onest_700Bold, Onest_800ExtraBold });
+  const [ready, setReady] = useState(false);
+  const [lang, setLangState] = useState<Lang>('uz');
+  const [settings, setSettings] = useState<Settings>(DEFAULT_SETTINGS);
+  const [state, setState] = useState<State | null>(null);
+  const [results, setResults] = useState<Results | null>(null);
+  const [demo, setDemo] = useState(false);
+  const [tab, setTab] = useState<Tab>('today');
+  const [premiumOpen, setPremiumOpen] = useState(false);
+  const [adding, setAdding] = useState<Site | null>(null);
+  const [busy, setBusy] = useState(false);
+  const [loginError, setLoginError] = useState<string | null>(null);
+  const [refreshing, setRefreshing] = useState(false);
+  const [offline, setOffline] = useState(false);
+  const [resultsBusy, setResultsBusy] = useState(false);
+  const [resultsError, setResultsError] = useState<string | null>(null);
+  const [allowed, setAllowed] = useState(true);
+  const [now, setNow] = useState(Date.now());
+
+  const t = TEXTS[lang];
+  const live = useRef({ demo, lang, signedIn: false, syncing: false, last: 0, session: 0 });
+  live.current.demo = demo;
+  live.current.lang = lang;
+  live.current.signedIn = !!state;
+
+  const confirm = (title: string, text: string, action: () => void) => {
+    if (Platform.OS === 'web') { if (window.confirm(`${title}\n${text}`)) action(); return; }
+    Alert.alert(title, text, [{ text: t.no, style: 'cancel' }, { text: t.yes, style: 'destructive', onPress: action }]);
+  };
+  const info = (text: string) => (Platform.OS === 'web' ? window.alert(text) : Alert.alert('', text, [{ text: t.ok }]));
+
+  const leave = useCallback(async (error: string | null) => {
+    live.current.session += 1;
+    await saved.clear();
+    await reschedule(null).catch(() => {});
+    await stopBackground();
+    setState(null); setResults(null); setDemo(false); setAdding(null); setPremiumOpen(false); setTab('today'); setOffline(false);
+    setLoginError(error);
+  }, []);
+
+  const accept = useCallback(async (next: State) => {
+    setState(next);
+    await saved.setState(next);
+    await handleChanges(next, false);
+    await reschedule(next);
+  }, []);
+
+  /** Ochilganda, dasturga qaytilganda va pastga tortilganda: saytni qayta tekshiradi. */
+  const sync = useCallback(async (force: boolean) => {
+    const ref = live.current;
+    if (ref.syncing || !ref.signedIn) return;
+    if (!force && Date.now() - ref.last < 60_000) return;
+
+    if (ref.demo) {
+      const next = demoState(Date.now(), ref.lang);
+      setState(next);
+      await reschedule(next).catch(() => {});
+      return;
+    }
+
+    ref.syncing = true;
+    const session = ref.session;
+    setRefreshing(true);
+
+    try {
+      const next = await api.state(true, ref.lang);
+      if (session !== ref.session) return;   // shu orada hisobdan chiqildi
+      ref.last = Date.now();
+      setOffline(false);
+      await accept(next);
+    } catch (error) {
+      if (session !== ref.session) return;
+      if (codeOf(error) === 'signed_out') await leave('signed_out');
+      else setOffline(codeOf(error) === 'offline');
+    } finally {
+      ref.syncing = false;
+      setRefreshing(false);
+    }
+  }, [accept, leave]);
+
+  const loadResults = useCallback(async (force: boolean) => {
+    if (live.current.demo) { setResults(demoResults(Date.now())); return; }
+
+    const session = live.current.session;
+    setResultsBusy(true); setResultsError(null);
+
+    try {
+      const next = await api.results(force);
+      if (session !== live.current.session) return;
+      setResults(next);
+      await saved.setResults(next);
+    } catch (error) {
+      if (session !== live.current.session) return;
+      if (codeOf(error) === 'signed_out') await leave('signed_out');
+      else setResultsError(codeOf(error));
+    } finally {
+      setResultsBusy(false);
+    }
+  }, [leave]);
+
+  // Birinchi ochilish: avval saqlangan jadval ko'rinadi
+  useEffect(() => {
+    (async () => {
+      const [language, options, isDemo, key, old, oldResults] = await Promise.all([
+        saved.lang(), saved.settings(), saved.demo(), token.get(), saved.state(), saved.results(),
+      ]);
+      setLangState(language); setSettings(options); setDemo(isDemo);
+      if (isDemo) setState(demoState(Date.now(), language));
+      else if (key && old) { setState(old); setResults(oldResults); }
+      setAllowed(await hasPermission());
+      setReady(true);
+    })().catch(() => setReady(true));
+  }, []);
+
+  const signedIn = !!state;
+
+  useEffect(() => {
+    if (!ready || !signedIn) return;
+    sync(false);
+    if (!live.current.demo) startBackground();
+  }, [ready, signedIn, sync]);
+
+  useEffect(() => {
+    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    const subscription = AppState.addEventListener('change', (status) => {
+      if (status !== 'active') return;
+      setNow(Date.now());
+      hasPermission().then(setAllowed);
+      sync(false);
+    });
+    return () => { clearInterval(timer); subscription.remove(); };
+  }, [sync]);
+
+  const premium = !!state?.premium;
+  const hasUz = !!state?.sites.some((site) => site.site === 'uz');
+
+  useEffect(() => {
+    if (tab === 'results' && premium && hasUz) loadResults(false);
+  }, [tab, premium, hasUz, demo, loadResults]);
+
+  useEffect(() => {
+    const handler = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (premiumOpen) setPremiumOpen(false);
+      else if (adding) setAdding(null);
+      else if (state && tab !== 'today') setTab('today');
+      else return false;
+      return true;
+    });
+    return () => handler.remove();
+  }, [premiumOpen, adding, state, tab]);
+
+  const login = async (site: Site, username: string, password: string) => {
+    if (busy) return;
+    if (!username.trim() || !password) { setLoginError('empty'); return; }
+    setBusy(true); setLoginError(null);
+
+    try {
+      const answer = await api.login(site, username.trim(), password, lang);
+      await token.set(answer.token);
+      await saved.setDemo(false);
+      live.current.last = Date.now();
+      setDemo(false);
+      setAllowed(await askPermission());
+      await accept(answer.state);
+      setAdding(null);
+    } catch (error) {
+      if (codeOf(error) === 'signed_out') await leave('signed_out');
+      else setLoginError(codeOf(error));
+    } finally {
+      setBusy(false);
+    }
+  };
+
+  const startDemo = async () => {
+    await saved.setDemo(true);
+    setLoginError(null); setDemo(true);
+    setAllowed(await askPermission());
+    const next = demoState(Date.now(), lang);
+    setState(next);
+    await reschedule(next).catch(() => {});
+  };
+
+  const toggleLang = async () => {
+    const next: Lang = lang === 'uz' ? 'ru' : 'uz';
+    setLangState(next);
+    await saved.setLang(next);
+    if (state) await reschedule(state).catch(() => {});
+  };
+
+  const changeSettings = async (next: Settings) => {
+    setSettings(next);
+    await saved.setSettings(next);
+    await reschedule(state).catch(() => {});
+  };
+
+  const allow = async () => {
+    const granted = await askPermission();
+    setAllowed(granted);
+    if (granted) await reschedule(state).catch(() => {});
+    else Linking.openSettings().catch(() => {});
+  };
+
+  if (!ready || (!fonts && !fontError)) return <View style={{ flex: 1, backgroundColor: C.ground }} />;
+
+  const tabs: [Tab, string][] = [['today', t.tabToday], ['week', t.tabWeek], ['results', t.tabResults], ['settings', t.tabSettings]];
+  const common = state && { t, lang, state, now, refreshing, onRefresh: () => sync(true) };
+  const full = !state || adding;
+
+  return (
+    <SafeAreaProvider>
+      <StatusBar style={premiumOpen ? 'light' : 'dark'} />
+      <SafeAreaView style={{ flex: 1, backgroundColor: premiumOpen ? C.deep : full ? '#FFFFFF' : C.ground }} edges={['top', 'left', 'right']}>
+        {full ? (
+          <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
+            <LoginScreen key={adding ?? 'first'} t={t} adding={adding} relogin={!!state?.sites.some((site) => site.site === adding)} busy={busy} error={loginError} onLogin={login} onDemo={startDemo} onBack={() => { setAdding(null); setLoginError(null); }} onLang={toggleLang} />
+          </SafeAreaView>
+        ) : premiumOpen ? (
+          <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
+            <PremiumScreen t={t} state={state} now={now} onClose={() => setPremiumOpen(false)} onPay={() => info(t.payTest)} />
+          </SafeAreaView>
+        ) : (
+          <>
+            <View style={{ flex: 1 }}>
+              {tab === 'today' && common ? <TodayScreen {...common} offline={offline} demo={demo} onExitDemo={() => leave(null)} onRelogin={(site) => { setLoginError(null); setAdding(site); }} /> : null}
+              {tab === 'week' && common ? <WeekScreen {...common} /> : null}
+              {tab === 'results' ? <ResultsScreen t={t} lang={lang} state={state} now={now} results={results} busy={resultsBusy} error={resultsError} onRefresh={() => loadResults(true)} onPremium={() => setPremiumOpen(true)} /> : null}
+              {tab === 'settings' ? (
+                <SettingsScreen
+                  t={t} state={state} now={now} settings={settings} allowed={allowed} demo={demo}
+                  onSettings={changeSettings} onAllow={allow}
+                  onTest={async () => { if (!(await askPermission())) { setAllowed(false); return; } await testReminder(); info(t.testSent); }}
+                  onPremium={() => setPremiumOpen(true)}
+                  onConnect={(site) => { setLoginError(null); setAdding(site); }}
+                  onDisconnect={(site) => confirm(t.disconnect, t.disconnectText, async () => {
+                    try { await accept(await api.removeSite(site)); if (site === 'uz') setResults(null); } catch (error) { info(t.errors[codeOf(error)] ?? t.errors.other); }
+                  })}
+                  onLang={toggleLang}
+                  onLogout={() => confirm(t.logout, t.logoutText, async () => { await api.logout().catch(() => {}); await leave(null); })}
+                  onDelete={() => confirm(t.deleteAccount, t.deleteText, async () => {
+                    // Serverda o'chmagan bo'lsa, «o'chirildi» deb ko'rsatilmaydi
+                    try { await api.removeAccount(); await leave(null); } catch (error) { info(t.errors[codeOf(error)] ?? t.errors.other); }
+                  })}
+                />
+              ) : null}
+            </View>
+            <SafeAreaView edges={['bottom']} style={{ backgroundColor: C.card, borderTopWidth: 1, borderTopColor: '#DEE4E9' }}>
+              <View accessibilityRole="tablist" style={{ flexDirection: 'row', paddingHorizontal: 8, paddingVertical: 6 }}>
+                {tabs.map(([key, title]) => {
+                  const on = key === tab;
+                  return (
+                    <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(key)} style={{ flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                      <Icon name={key} color={on ? C.green : C.soft} width={on ? 2.3 : 2} />
+                      <T w={on ? 700 : 600} s={12} c={on ? C.green : C.soft} numberOfLines={1}>{title}</T>
+                    </Pressable>
+                  );
+                })}
+              </View>
+            </SafeAreaView>
+          </>
+        )}
+      </SafeAreaView>
+    </SafeAreaProvider>
+  );
+}

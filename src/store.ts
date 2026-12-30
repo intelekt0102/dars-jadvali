@@ -1,0 +1,108 @@
+// Telefonda saqlash (token — himoyalangan xotirada) va server bilan aloqa.
+import AsyncStorage from '@react-native-async-storage/async-storage';
+import * as SecureStore from 'expo-secure-store';
+import { Platform } from 'react-native';
+
+import type { Lang, Results, Settings, Site, State } from './types';
+
+export const SERVER = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
+
+export const DEFAULT_SETTINGS: Settings = { started: true, before: true, changes: true, morning: false, minutes: 10 };
+
+const KEYS = { state: 'state', results: 'results', settings: 'settings', lang: 'lang', lastChange: 'lastChange', demo: 'demo' };
+
+async function read<T>(key: string, fallback: T): Promise<T> {
+  try {
+    const raw = await AsyncStorage.getItem(key);
+    return raw === null ? fallback : (JSON.parse(raw) as T);
+  } catch {
+    return fallback;
+  }
+}
+
+const write = (key: string, value: unknown) => AsyncStorage.setItem(key, JSON.stringify(value));
+
+export const saved = {
+  state: () => read<State | null>(KEYS.state, null),
+  setState: (value: State) => write(KEYS.state, value),
+  results: () => read<Results | null>(KEYS.results, null),
+  setResults: (value: Results) => write(KEYS.results, value),
+  settings: async () => ({ ...DEFAULT_SETTINGS, ...(await read<Partial<Settings>>(KEYS.settings, {})) }),
+  setSettings: (value: Settings) => write(KEYS.settings, value),
+  lang: () => read<Lang>(KEYS.lang, 'uz'),
+  setLang: (value: Lang) => write(KEYS.lang, value),
+  lastChange: () => read<number | null>(KEYS.lastChange, null),
+  setLastChange: (value: number) => write(KEYS.lastChange, value),
+  demo: () => read<boolean>(KEYS.demo, false),
+  setDemo: (value: boolean) => write(KEYS.demo, value),
+  /** Hisobdan chiqish: til va eslatma sozlamalari qoladi. */
+  clear: async () => {
+    await token.set(null);
+    await AsyncStorage.multiRemove([KEYS.state, KEYS.results, KEYS.lastChange, KEYS.demo]);
+  },
+};
+
+const TOKEN = 'token';
+
+export const token = {
+  get: async (): Promise<string | null> => {
+    try {
+      return Platform.OS === 'web' ? await AsyncStorage.getItem(TOKEN) : await SecureStore.getItemAsync(TOKEN);
+    } catch {
+      return null;
+    }
+  },
+  set: async (value: string | null) => {
+    if (Platform.OS === 'web') return value ? AsyncStorage.setItem(TOKEN, value) : AsyncStorage.removeItem(TOKEN);
+    // Telefon qulflangan bo'lsa ham fonda o'qiladi (jadval o'zgarishini tekshirish uchun)
+    return value
+      ? SecureStore.setItemAsync(TOKEN, value, { keychainAccessible: SecureStore.AFTER_FIRST_UNLOCK_THIS_DEVICE_ONLY })
+      : SecureStore.deleteItemAsync(TOKEN);
+  },
+};
+
+export class ApiError extends Error {
+  constructor(public code: string) {
+    super(code);
+  }
+}
+
+async function call<T>(method: string, path: string, body?: unknown, seconds = 90): Promise<T> {
+  if (!SERVER) throw new ApiError('no_server');
+
+  const key = await token.get();
+  const abort = new AbortController();
+  const timer = setTimeout(() => abort.abort(), seconds * 1000);
+
+  try {
+    const response = await fetch(SERVER + path, {
+      method,
+      signal: abort.signal,
+      headers: {
+        ...(body ? { 'Content-Type': 'application/json' } : {}),
+        ...(key ? { Authorization: `Bearer ${key}` } : {}),
+      },
+      body: body ? JSON.stringify(body) : undefined,
+    });
+    const data = await response.json();
+
+    if (!response.ok) throw new ApiError(data?.error ?? 'other');
+    return data as T;
+  } catch (error) {
+    if (error instanceof ApiError) throw error;
+    throw new ApiError(error instanceof SyntaxError ? 'other' : 'offline');
+  } finally {
+    clearTimeout(timer);
+  }
+}
+
+export const api = {
+  login: (site: Site, username: string, password: string, lang: Lang) =>
+    call<{ token: string; state: State }>('POST', '/app/login', { site, username, password, lang }),
+  state: (refresh: boolean, lang: Lang, seconds?: number) =>
+    call<State>('GET', `/app/state?lang=${lang}${refresh ? '&refresh=1' : ''}`, undefined, seconds),
+  results: (refresh: boolean) => call<Results>('GET', `/app/results${refresh ? '?refresh=1' : ''}`),
+  logout: () => call('POST', '/app/logout', undefined, 10),
+  removeSite: (site: Site) => call<State>('DELETE', `/app/site/${site}`),
+  removeAccount: () => call('DELETE', '/app/account'),
+};
