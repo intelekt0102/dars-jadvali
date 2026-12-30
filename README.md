@@ -1,4 +1,4 @@
-# Dars jadvali (Android, keyin iPhone)
+# Kazan Schedule (Android, keyin iPhone)
 
 Qozon Islom universiteti talabalari uchun **norasmiy** jadval dasturi. Sinov versiyasi 0.1.
 
