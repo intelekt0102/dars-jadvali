@@ -58,6 +58,8 @@ const uz = {
   weekEmpty: 'Bu haftada dars yo‘q', weekHint: 'Batafsil ko‘rish uchun darsni bosing.',
 
   changeMoved: (n: string, a: string, b: string) => `${n} ${a} dan ${b} ga ko‘chdi`,
+  changeReplaced: (n: string, t: string, a: string) => `${t}: ${a} o‘rniga ${n}`,
+  changeTeacher: (n: string, t: string, a: string, b: string) => `${n}, ${t}: ustoz ${a} o‘rniga ${b}`,
   changeAdded: (n: string, t: string) => `${n} qo‘shildi, ${t}`,
   changeRemoved: (n: string, t: string) => `${n} olib tashlandi, ${t}`,
   changeHoliday: (n: string) => n || 'Dam olish kuni',
@@ -85,6 +87,7 @@ const uz = {
   testReminder: 'Eslatmani sinab ko‘rish', testSent: 'Eslatma 5 soniyadan keyin keladi. Dasturni yopib kuting.',
   widgetDone: 'Bugungi darslar tugadi', widgetFree: 'Bugun dars yo‘q', widgetSignIn: 'Jadvalni ko‘rish uchun bosing va hisobingizga kiring.',
   widgetLocked: 'Vidjet Premium bilan ishlaydi. Batafsil ko‘rish uchun bosing.', widgetStale: 'Jadval eskirgan. Yangilash uchun ilovani oching.',
+  widgetSiteStale: (site: string) => `${site} jadvali yangilanmagan`,
   widgetAsk: 'Bugungi darslar telefon ekranida turadi. Vidjet qo‘shilsinmi?', widgetLater: 'Keyinroq',
   widgetAdd: 'Vidjet qo‘shish', widgetHint: 'Bugungi darslar telefon ekranida',
   widgetHow: 'Oyna chiqmasa: telefon ekranidagi bo‘sh joyni bosib turing → «Vidjetlar» → Kazan Schedule.',
@@ -174,6 +177,8 @@ const ru: typeof uz = {
   weekEmpty: 'На этой неделе занятий нет', weekHint: 'Нажмите на занятие, чтобы увидеть подробности.',
 
   changeMoved: (n, a, b) => `${n}: перенос с ${a} на ${b}`,
+  changeReplaced: (n, t, a) => `${t}: ${n} вместо ${a}`,
+  changeTeacher: (n, t, a, b) => `${n}, ${t}: преподаватель ${b} вместо ${a}`,
   changeAdded: (n, t) => `${n}: добавлено, ${t}`,
   changeRemoved: (n, t) => `${n}: отменено, ${t}`,
   changeHoliday: (n) => n || 'Выходной',
@@ -201,6 +206,7 @@ const ru: typeof uz = {
   testReminder: 'Проверить напоминание', testSent: 'Напоминание придёт через 5 секунд. Сверните приложение и подождите.',
   widgetDone: 'Занятия на сегодня закончились', widgetFree: 'Сегодня занятий нет', widgetSignIn: 'Нажмите, чтобы войти и увидеть расписание.',
   widgetLocked: 'Виджет работает с Premium. Нажмите, чтобы узнать больше.', widgetStale: 'Расписание устарело. Откройте приложение, чтобы обновить.',
+  widgetSiteStale: (site) => `Расписание ${site} не обновлено`,
   widgetAsk: 'Занятия на сегодня будут на экране телефона. Добавить виджет?', widgetLater: 'Позже',
   widgetAdd: 'Добавить виджет', widgetHint: 'Занятия на сегодня на экране телефона',
   widgetHow: 'Если окно не появилось: удерживайте пустое место на экране → «Виджеты» → Kazan Schedule.',
