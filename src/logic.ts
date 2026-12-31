@@ -3,7 +3,8 @@ import type { Texts } from './texts';
 import type { Change, Day, Lesson, Settings, State } from './types';
 
 const MINUTE = 60_000;
-const PLAN_PREFIX = 'r:';
+const LESSON_PREFIX = 'r:';
+const TASK_PREFIX = 't:';
 const LATE_MINUTES = 30; // Android batareya tejashda eslatmani shuncha kechiktirishi mumkin
 export const TEST_ID = 'test'; // «Eslatmani sinab ko'rish»: qayta rejalash uni o'chirmaydi
 export const STARTED_MINUTES = 75; // tugash vaqti noma'lum dars shuncha vaqt «boshlangan» deb ko'rsatiladi
@@ -88,36 +89,42 @@ export function changeText(changes: Change[], now: number, t: Texts): string {
     .join('\n');
 }
 
-export type Planned = { at: number; title: string; body: string };
+export type Planned = { at: number; title: string; body: string; task?: boolean };
+
+/** Shu vaqtdan keyingi eslatmalar hisobga olinadi: vaqti hozirgina kelgani hali Android navbatida turgan bo'lishi mumkin. */
+export const planSince = (now: number) => now - LATE_MINUTES * MINUTE;
+
+/** Eng yaqin `limit` ta kelgusi eslatma; vaqti hozirgina kelganlari bu songa kirmaydi. */
+export function nearest<T extends Planned>(items: T[], now: number, limit: number): T[] {
+  const sorted = [...items].sort((a, b) => a.at - b.at);
+  return [...sorted.filter((item) => item.at <= now), ...sorted.filter((item) => item.at > now).slice(0, limit)];
+}
 
 /**
  * Telefondagi eslatmalarni yangi rejaga keltirish: faqat farqi o'zgaradi. Chaqiruvchi avval yangisini qo'shadi, keyin
  * ortiqchasini o'chiradi, shuning uchun Android ishni yarmida to'xtatsa ham talaba eslatmasiz qolmaydi.
- * Vaqti hozirgina kelgan, lekin Android hali chiqarmagan eslatma (u yuborilgach ro'yxatdan o'zi yo'qoladi) o'chirilmaydi.
+ * planned ichida vaqti hozirgina kelganlar ham bor (planSince): ular qayta qo'shilmaydi, lekin Android hali chiqarmagan
+ * bo'lsa, o'chirilmaydi ham. Dars ko'chgan yoki bekor bo'lgan bo'lsa, ro'yxatda yo'q, demak o'chadi.
+ * keepTasks: shaxsiy reja o'qilmadi, uning eslatmalariga tegilmaydi.
  */
-export function planDiff(existing: string[], planned: Planned[], now: number): { add: (Planned & { id: string })[]; cancel: string[] } {
+export function planDiff(existing: string[], planned: Planned[], now: number, keepTasks = false): { add: (Planned & { id: string })[]; cancel: string[] } {
   const wanted = new Map<string, Planned & { id: string }>();
 
   for (const item of planned) {
     let hash = 5381;
     for (const char of `${item.title}\n${item.body}`) hash = (Math.imul(hash, 33) ^ char.codePointAt(0)!) >>> 0;
-    const id = `${PLAN_PREFIX}${item.at}:${hash.toString(36)}`;
+    const id = `${item.task ? TASK_PREFIX : LESSON_PREFIX}${item.at}:${hash.toString(36)}`;
     wanted.set(id, { ...item, id });
   }
 
-  const arriving = (id: string) => {
-    const at = id.startsWith(PLAN_PREFIX) ? Number(id.slice(PLAN_PREFIX.length).split(':')[0]) : NaN;
-    return at <= now && at > now - LATE_MINUTES * MINUTE;
-  };
-
   return {
-    add: [...wanted.values()].filter((item) => !existing.includes(item.id)),
-    cancel: existing.filter((id) => id !== TEST_ID && !wanted.has(id) && !arriving(id)),
+    add: [...wanted.values()].filter((item) => item.at > now && !existing.includes(item.id)),
+    cancel: existing.filter((id) => id !== TEST_ID && !wanted.has(id) && !(keepTasks && id.startsWith(TASK_PREFIX))),
   };
 }
 
 /** Telefonda oldindan rejalashtiriladigan eslatmalar. Internet bo'lmasa ham vaqtida chiqadi. */
-export function planReminders(state: State, settings: Settings, now: number, t: Texts): Planned[] {
+export function planReminders(state: State, settings: Settings, now: number, t: Texts, since = now): Planned[] {
   const planned: Planned[] = [];
   const premiumUntil = state.premium && state.until ? Date.parse(state.until) : 0;
   const groups = new Map<string, (Lesson & { start: string })[]>();
@@ -149,7 +156,7 @@ export function planReminders(state: State, settings: Settings, now: number, t: 
     }
   }
 
-  return planned.filter((item) => item.at > now).sort((a, b) => a.at - b.at).slice(0, MAX_PLANNED);
+  return nearest(planned.filter((item) => item.at > since), now, MAX_PLANNED);
 }
 
 export function subjectOf(lesson: Lesson): string {

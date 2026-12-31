@@ -6,7 +6,7 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
 import { alerts } from './planner';
-import { changeText, planDiff, planReminders, TEST_ID } from './logic';
+import { changeText, nearest, planDiff, planReminders, planSince, TEST_ID } from './logic';
 import { api, ApiError, saved, token } from './store';
 import { TEXTS } from './texts';
 import type { State } from './types';
@@ -80,11 +80,13 @@ export function reschedule(state: State | null): Promise<void> {
     }
 
     const now = Date.now();
-    const lessons = planReminders(state, settings, now, t);
-    const tasks = alerts(await saved.tasks().catch(() => []), now, lang);
-    const planned = [...lessons, ...tasks].sort((a, b) => a.at - b.at).slice(0, 60);
+    const lessons = planReminders(state, settings, now, t, planSince(now));
+    let readable = true;
+    const tasks = alerts(await saved.tasks().catch(() => { readable = false; return []; }), planSince(now), lang)
+      .map((item) => ({ ...item, task: true }));
+    const planned = nearest([...lessons, ...tasks], now, 60);
     const existing = (await Notifications.getAllScheduledNotificationsAsync()).map((item) => item.identifier);
-    const { add, cancel } = planDiff(existing, planned, now);
+    const { add, cancel } = planDiff(existing, planned, now, !readable);
     for (const item of add) await show(item.id, item.title, item.body, item.at);
     for (const id of cancel) await Notifications.cancelScheduledNotificationAsync(id);
   });
@@ -133,6 +135,7 @@ export async function handleAdmin(state: State, notify: boolean) {
 }
 
 let pulling: Promise<unknown> = Promise.resolve();
+let sending: Promise<unknown> = Promise.resolve();
 let pushKey: string | null = null; // manzil serverga muvaffaqiyatli berilgan kirish
 let onState: ((state: State, key: string) => void) | null = null;
 
@@ -187,12 +190,18 @@ if (native) {
         await pull();
         return;
       } catch (error) {
-        const code = error instanceof ApiError ? error.code : '';
-        if (!wait || (code !== 'offline' && code !== 'other' && code !== 'server')) return; // davriy tekshirish keyinroq oladi
+        if (!wait || (error instanceof ApiError && error.code === 'signed_out')) return; // davriy tekshirish keyinroq oladi
         await new Promise((resolve) => setTimeout(resolve, wait));
       }
     }
   });
+}
+
+/** Navbat bilan: Google manzilni almashtirgan paytda eskisi kechikib kelib, yangisini bosib ketmasin. */
+function sendPush(value: string) {
+  const next = sending.catch(() => {}).then(() => api.push(value));
+  sending = next;
+  return next;
 }
 
 /** Shu telefonning Firebase manzilini serverga beradi. Firebase yoki Google xizmatlari bo'lmasa, dastur pushsiz ishlayveradi. */
@@ -203,7 +212,7 @@ export async function startPush() {
     await Notifications.registerTaskAsync(PUSH_TASK);
     const { data } = await Notifications.getDevicePushTokenAsync();
     if (typeof data !== 'string' || (await token.get()) !== key) return;
-    await api.push(data);
+    await sendPush(data);
     pushKey = key;
   } catch {
     console.warn('Push yoqilmadi'); // dasturga qaytilganda yana uriniladi
@@ -218,7 +227,7 @@ export function watchPushToken(): () => void {
     void (async () => {
       const key = await token.get();
       if (!key || typeof data !== 'string' || await saved.demo()) return;
-      await api.push(data);
+      await sendPush(data);
       if (await token.get() === key) pushKey = key;
     })().catch(() => { pushKey = null; });
   });
