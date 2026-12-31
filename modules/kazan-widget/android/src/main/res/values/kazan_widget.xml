@@ -1,0 +1,11 @@
+<resources>
+  <string name="kazan_widget_name">Bugungi darslar</string>
+  <string name="kazan_widget_about">Bugungi va keyingi darslar vaqti</string>
+  <string name="kazan_widget_open">Jadvalni ko‘rish uchun bosing</string>
+  <color name="kazan_card">#FFFFFF</color>
+  <color name="kazan_ink">#14202E</color>
+  <color name="kazan_soft">#526071</color>
+  <color name="kazan_accent">#0B6B62</color>
+  <color name="kazan_now_back">#FFE3C7</color>
+  <color name="kazan_now_ink">#7A3700</color>
+</resources>

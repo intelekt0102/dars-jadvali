@@ -1,0 +1,4 @@
+<shape xmlns:android="http://schemas.android.com/apk/res/android" android:shape="rectangle">
+  <solid android:color="@color/kazan_now_back" />
+  <corners android:radius="9dp" />
+</shape>

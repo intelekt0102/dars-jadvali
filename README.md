@@ -25,3 +25,7 @@ Shaxsiy vazifalar shu qurilmada saqlanadi. Hisobdan chiqishda vazifalarni saqlas
 Tekshirish: `npm ci && npm run check`. Hozir APK sinov kaliti bilan imzolanadi; Google Play uchun alohida kalit kerak bo'ladi.
 
 Push (Firebase): `google-services.json` ni loyiha ildiziga qo'ying (repozitoriyga yuklanmaydi). U bo'lmasa ham ilova yig'iladi, faqat push ishlamaydi.
+
+## Vidjet (Android)
+
+`src/widgetData.ts` vidjet ko'rinishlarini oldindan, vaqti bilan tuzadi; `modules/kazan-widget` (Kotlin) vaqtiga mosini chizadi va keyingisiga budilnik qo'yadi (telefonni uyg'otmaydi). Shuning uchun internetsiz va ilova yopiq bo'lsa ham ishlaydi. Premium bilan ochiladi. Android vidjetni o'zi qo'ydirmaydi: hisobga kirilgach bir marta taklif qilinadi, keyin Sozlamalardan.

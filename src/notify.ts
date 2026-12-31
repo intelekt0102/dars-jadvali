@@ -10,6 +10,7 @@ import { changeText, nearest, planDiff, planReminders, planSince, TEST_ID } from
 import { api, ApiError, saved, token } from './store';
 import { TEXTS } from './texts';
 import type { State } from './types';
+import { updateWidget } from './widget';
 
 const CHANNEL = 'lessons';
 const TASK = 'check-schedule';
@@ -73,6 +74,7 @@ export function reschedule(state: State | null): Promise<void> {
     const settings = await saved.settings();
     const lang = await saved.lang();
     const t = TEXTS[lang];
+    updateWidget(state, lang); // bildirishnomaga ruxsat bo'lmasa ham
 
     if (!state || !(await hasPermission())) {
       await Notifications.cancelAllScheduledNotificationsAsync();

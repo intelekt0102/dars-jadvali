@@ -20,6 +20,7 @@ import { api, ApiError, DEFAULT_SETTINGS, saved, token } from './src/store';
 import { TEXTS } from './src/texts';
 import type { ChatMessage, Lang, Results, Settings, Site, State } from './src/types';
 import { C, Icon, T } from './src/ui';
+import { addWidget, canOfferWidget, hasWidget } from './src/widget';
 
 type Tab = 'list' | 'today' | 'week' | 'results' | 'settings';
 
@@ -181,12 +182,32 @@ export default function App() {
   }, []);
 
   const signedIn = !!state;
+  const full = !state || !!adding;
 
   useEffect(() => {
     if (!ready || !signedIn) return;
     sync(false);
     if (!live.current.demo) { startBackground(); startPush(); }
   }, [ready, signedIn, sync]);
+
+  // Android vidjetni o'zi qo'ydirmaydi: hisobga kirilgach bir marta taklif qilamiz, qolganini telefonning o'zi so'raydi
+  const paid = !!state?.premium;
+  useEffect(() => {
+    if (!ready || !signedIn || !paid || demo || full || !canOfferWidget()) return;
+    let cancelled = false;
+    const session = live.current.session;
+    const outdated = () => cancelled || live.current.closing || live.current.session !== session;
+    const timer = setTimeout(async () => {
+      if (await saved.widgetAsked().catch(() => true) || outdated()) return;
+      if (!canOfferWidget()) return;
+      Alert.alert(t.widgetAdd, t.widgetAsk, [
+        { text: t.widgetLater, style: 'cancel' },
+        { text: t.yes, onPress: () => { if (!outdated() && !addWidget()) info(t.widgetHow); } },
+      ]);
+      await saved.setWidgetAsked().catch(() => undefined);
+    }, 2500);
+    return () => { cancelled = true; clearTimeout(timer); };
+  }, [ready, signedIn, paid, demo, full, t]);
 
   useEffect(() => {
     whenPulled((next) => { if (live.current.signedIn && !live.current.demo && !live.current.closing) setState(next); });
@@ -363,7 +384,6 @@ export default function App() {
   };
   const tabs: [Tab, string][] = [['today', t.tabToday], ['week', t.tabWeek], ['list', lang === 'uz' ? 'Reja' : 'План'], ['results', t.tabResults], ['settings', t.tabSettings]];
   const common = state && { t, lang, state, now, refreshing, onRefresh: () => sync(true) };
-  const full = !state || adding;
 
   return (
     <SafeAreaProvider>
@@ -398,6 +418,7 @@ export default function App() {
                   t={t} state={state} now={now} settings={settings} allowed={allowed} demo={demo}
                   onSettings={changeSettings} onAllow={allow}
                   onTest={async () => { if (!(await askPermission())) { setAllowed(false); return; } await testReminder(); info(t.testSent); }}
+                  onWidget={hasWidget ? () => { if (!addWidget()) info(t.widgetHow); } : null}
                   onPremium={() => setPremiumOpen(true)}
                   onSupport={() => setSupportOpen(true)}
                   onAdmin={() => setAdmin('panel')}
