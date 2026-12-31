@@ -1,0 +1,21 @@
+# Vidjetni bosh ekranga qo'yib, unda namuna darslari chiqishini ko'rish. iphone.yaml dan keyin ishlaydi (namuna ochilgan bo'ladi).
+appId: com.apple.springboard
+---
+- pressKey: home
+- waitForAnimationToEnd: { timeout: 4000 }
+- swipe: { direction: LEFT }
+- waitForAnimationToEnd: { timeout: 4000 }
+- longPressOn: { point: "50%,65%" }
+- tapOn: { text: "Edit", optional: true }
+- tapOn: "Add Widget"
+- waitForAnimationToEnd: { timeout: 5000 }
+- tapOn: "Search Widgets"
+- inputText: "Kazan"
+- takeScreenshot: 8-vidjet-qidiruv
+- tapOn: { text: "Kazan Schedule.*", index: 0 }
+- waitForAnimationToEnd: { timeout: 6000 }
+- takeScreenshot: 9-vidjet-tanlash
+- tapOn: ".*Add Widget.*"
+- tapOn: { text: "Done", optional: true }
+- waitForAnimationToEnd: { timeout: 8000 }
+- takeScreenshot: 10-vidjet

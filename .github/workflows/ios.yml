@@ -47,6 +47,8 @@ jobs:
           echo "APP=$PWD/$APP" >> "$GITHUB_ENV"
           plutil -p "$APP/Info.plist" | grep -E "CFBundleShortVersion|CFBundleVersion|MinimumOS|UIBackgroundModes|ITSApp|UsageDescription"
           ls "$APP" | grep -i privacy || true
+          for X in "$APP"/PlugIns/*.appex; do echo "Vidjet: $(basename "$X")"; plutil -p "$X/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersion|MinimumOS|widgetkit"; done
+          ls -d "$APP"/PlugIns/*.appex > /dev/null
       - name: Ishga tushirish va ekranlar
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) for x in d[k] if x['name'].startswith('iPhone')][-1])")
@@ -62,6 +64,17 @@ jobs:
           find "$HOME/.maestro/tests" . -name '*.png' -not -path './oxirgi.png' -exec cp {} . \; 2>/dev/null || true
           xcrun simctl io "$UDID" screenshot oxirgi.png
           xcrun simctl spawn "$UDID" launchctl list | grep kazanschedule || echo "ILOVA ISHLAMAYAPTI"
+          exit ${FAILED:-0}
+      - name: Vidjet bosh ekranda (hozircha natijasi yig'ishni to'xtatmaydi)
+        continue-on-error: true
+        run: |
+          UDID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([x['udid'] for v in json.load(sys.stdin)['devices'].values() for x in v][0])")
+          cd shots
+          "$HOME/.maestro/bin/maestro" --device "$UDID" test ../.maestro/widget.yaml || FAILED=1
+          find "$HOME/.maestro/tests" . -name '*.png' -not -path './[a-z]*.png' -exec cp {} . \; 2>/dev/null || true
+          xcrun simctl io "$UDID" screenshot vidjet-oxirgi.png
+          "$HOME/.maestro/bin/maestro" --device "$UDID" hierarchy 2>/dev/null | grep -E '"(accessibilityText|text|title)" : "[^"]+"' | sort -u | cut -c1-200 | head -60
+          xcrun simctl spawn "$UDID" log show --last 8m --style compact --predicate 'process CONTAINS "Widget" AND messageType == error' | cut -c1-260 | tail -25
           exit ${FAILED:-0}
       - uses: actions/upload-artifact@v4
         if: always()

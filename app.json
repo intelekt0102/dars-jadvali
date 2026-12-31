@@ -125,7 +125,9 @@
         "expo-notifications",
         {
           "icon": "./assets/notification.png",
-          "color": "#0B6B62"
+          "color": "#0B6B62",
+          "mode": "production",
+          "enableBackgroundRemoteNotifications": true
         }
       ],
       [
@@ -138,7 +140,27 @@
       "expo-background-task",
       "expo-font",
       "expo-asset",
-      "expo-status-bar"
+      "expo-status-bar",
+      [
+        "expo-widgets",
+        {
+          "widgets": [
+            {
+              "name": "KazanLessons",
+              "displayName": "Bugungi darslar",
+              "description": "Bugungi va keyingi darslar",
+              "android": null,
+              "ios": {
+                "supportedFamilies": [
+                  "systemSmall",
+                  "systemMedium",
+                  "accessoryRectangular"
+                ]
+              }
+            }
+          ]
+        }
+      ]
     ]
   }
 }

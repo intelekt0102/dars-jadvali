@@ -520,7 +520,7 @@ export function SettingsScreen({ t, state, now, settings, allowed, demo, onSetti
         {onWidget ? (
           <Pressable accessibilityRole="button" onPress={state.premium ? onWidget : onPremium} style={[styles.card, styles.row, { minHeight: 64 }]}>
             <Icon name="grid" color={C.green} size={22} />
-            <View style={{ flex: 1, paddingVertical: 10 }}><T w={600} s={15}>{t.widgetAdd}</T><T s={13} c={C.soft}>{state.premium ? `${t.widgetHint}. ${t.widgetHow}` : t.premium}</T></View>
+            <View style={{ flex: 1, paddingVertical: 10 }}><T w={600} s={15}>{t.widgetAdd}</T><T s={13} c={C.soft}>{state.premium ? `${t.widgetHint}. ${Platform.OS === 'ios' ? t.widgetHowIphone : t.widgetHow}` : t.premium}</T></View>
             <Icon name={state.premium ? 'right' : 'lock'} color={state.premium ? C.soft : C.green} size={20} width={2.4} />
           </Pressable>
         ) : null}

@@ -209,14 +209,15 @@ if (native) {
 
 /** Navbat bilan: Google manzilni almashtirgan paytda eskisi kechikib kelib, yangisini bosib ketmasin. */
 function sendPush(value: string) {
-  const next = sending.catch(() => {}).then(() => api.push(value));
+  // Server iPhone manzilini shu belgidan taniydi va Apple orqali yuboradi
+  const next = sending.catch(() => {}).then(() => api.push(Platform.OS === 'ios' ? `ios:${value}` : value));
   sending = next;
   return next;
 }
 
-/** Shu telefonning Firebase manzilini serverga beradi. Firebase yoki Google xizmatlari bo'lmasa, dastur pushsiz ishlayveradi. */
+/** Shu telefonning push manzilini (Android — Firebase, iPhone — Apple) serverga beradi. Bo'lmasa, dastur pushsiz ishlayveradi. */
 export async function startPush() {
-  const key = Platform.OS === 'android' && !(await saved.demo()) ? await token.get() : null;
+  const key = native && !(await saved.demo()) ? await token.get() : null;
   if (!key || key === pushKey) return; // shu kirish uchun manzil allaqachon berilgan
   try {
     await Notifications.registerTaskAsync(PUSH_TASK);
@@ -231,7 +232,7 @@ export async function startPush() {
 
 /** Google manzilni almashtirsa, yangisi yuboriladi. */
 export function watchPushToken(): () => void {
-  if (Platform.OS !== 'android') return () => {};
+  if (!native) return () => {};
   const subscription = Notifications.addPushTokenListener(({ data }) => {
     pushKey = null;
     void (async () => {

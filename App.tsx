@@ -205,7 +205,7 @@ export default function App() {
       if (!canOfferWidget()) return;
       Alert.alert(t.widgetAdd, t.widgetAsk, [
         { text: t.widgetLater, style: 'cancel' },
-        { text: t.yes, onPress: () => { if (!outdated() && !addWidget()) info(t.widgetHow); } },
+        { text: t.yes, onPress: () => { if (!outdated() && !addWidget()) info(Platform.OS === 'ios' ? t.widgetHowIphone : t.widgetHow); } },
       ]);
       await saved.setWidgetAsked().catch(() => undefined);
     }, 2500);
@@ -426,7 +426,7 @@ export default function App() {
                   t={t} state={state} now={now} settings={settings} allowed={allowed} demo={demo}
                   onSettings={changeSettings} onAllow={allow}
                   onTest={async () => { if (!(await askPermission())) { setAllowed(false); return; } await testReminder(); info(t.testSent); }}
-                  onWidget={hasWidget ? () => { if (!addWidget()) info(t.widgetHow); } : null}
+                  onWidget={hasWidget ? () => { if (!addWidget()) info(Platform.OS === 'ios' ? t.widgetHowIphone : t.widgetHow); } : null}
                   onPremium={() => setPremiumOpen(true)}
                   onSupport={() => setSupportOpen(true)}
                   onAdmin={() => setAdmin('panel')}

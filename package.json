@@ -5,17 +5,20 @@
   "main": "index.ts",
   "dependencies": {
     "@expo-google-fonts/onest": "^0.4.2",
+    "@expo/ui": "~58.2.1",
     "@react-native-async-storage/async-storage": "2.2.0",
     "expo": "^58.1.5",
     "expo-asset": "~58.0.21",
     "expo-background-task": "~58.0.16",
     "expo-build-properties": "~58.0.12",
+    "expo-constants": "~58.0.16",
     "expo-font": "~58.0.12",
     "expo-notifications": "~58.1.12",
     "expo-secure-store": "~58.0.4",
     "expo-splash-screen": "~58.0.16",
     "expo-status-bar": "~58.0.6",
     "expo-task-manager": "~58.0.17",
+    "expo-widgets": "~58.0.35",
     "react": "19.3.0",
     "react-dom": "19.3.0",
     "react-native": "0.88.2",
@@ -25,13 +28,23 @@
   },
   "devDependencies": {
     "@types/node": "^26.6.12",
-    "tsx": "^4.23.18",
     "@types/react": "^19.3.4",
+    "tsx": "^4.23.18",
     "typescript": "^7.1.2"
   },
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",
     "check": "tsc --noEmit && node --import tsx --test tests/*.test.ts && node --import tsx tests/notification-device.cjs"
+  },
+  "expo": {
+    "autolinking": {
+      "android": {
+        "exclude": [
+          "expo-widgets",
+          "@expo/ui"
+        ]
+      }
+    }
   }
 }

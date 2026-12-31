@@ -88,3 +88,10 @@ export function widgetFrames(state: State | null, now: number, t: Texts): Frame[
   frames[0].at = 0; // telefon soati biroz orqaga surilsa ham birinchi kadr ko'rinadi
   return [...frames, note(end, end === paidUntil ? t.widgetLocked : t.widgetStale)];
 }
+
+const MAX_IPHONE = 60;
+
+/** iPhone vidjeti ko'p kadrni ko'tarmaydi: ortig'i qirqiladi, lekin oxirida eski darslar emas, «eskirgan» yozuvi turadi. */
+export function trimFrames(frames: Frame[], t: Texts): Frame[] {
+  return frames.length <= MAX_IPHONE ? frames : [...frames.slice(0, MAX_IPHONE - 1), note(frames[MAX_IPHONE - 1].at, t.widgetStale)];
+}
