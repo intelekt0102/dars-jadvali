@@ -75,11 +75,11 @@ export function widgetFrames(state: State | null, now: number, t: Texts): Frame[
       ...day, lessons: day.lessons.filter(({ site }) => (expiry.get(site) ?? 0) > at),
     }));
     const frame = frameAt({ ...state, days }, at, t);
-    const old = state.sites.filter(({ site }) => (expiry.get(site) ?? 0) <= at);
-    if (old.length) {   // yashirilgan darslar «dars yo'q» bo'lib tushunilmasin
-      const text = t.widgetSiteStale(old[0].site.toUpperCase());
-      if (frame.note) frame.note = `${frame.note}. ${text}`;
-      else frame.side = text;
+    const missing = state.sites.find(({ site }) => (expiry.get(site) ?? 0) <= at);
+    if (missing) {
+      const warning = t.widgetPartial(missing.site);
+      if (frame.rows.length) frame.side = warning;
+      else frame.note = warning;
     }
     const previous = frames[frames.length - 1];
     if (!previous || JSON.stringify({ ...previous, at }) !== JSON.stringify(frame)) frames.push(frame);

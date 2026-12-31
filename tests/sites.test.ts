@@ -42,9 +42,9 @@ test('Eskirgan sayt vidjetda «dars yo‘q» bo‘lib ko‘rinmaydi', () => {
   state.sites[1].updated = '2027-01-01T10:00:00+05:00';
   const frame = widgetFrames(state, now, t)[0];
   assert.deepEqual(frame.rows, []);
-  assert.match(frame.note, /RU jadvali yangilanmagan/);
+  assert.equal(frame.note, t.widgetPartial('ru'));
   state.days[0].holiday = null;
-  assert.equal(widgetFrames(state, now, t)[0].side, t.widgetSiteStale('RU'));
+  assert.equal(widgetFrames(state, now, t)[0].side, t.widgetPartial('ru'));
 });
 
 test('Sayt havolasi serverdan olinadi, faqat https', () => {
