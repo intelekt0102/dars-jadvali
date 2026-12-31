@@ -456,7 +456,15 @@ export function SettingsScreen({ t, state, now, settings, allowed, demo, onSetti
 
   return (
     <ScrollView contentContainerStyle={{ paddingBottom: 24 }}>
-      <Title title={t.settingsTitle} />
+      {/* Five taps open the existing admin code prompt. Demo has no admin entry. */}
+      <Pressable accessible={false} disabled={demo} onPress={() => {
+        if (!demo && ++taps.current >= 5) {
+          taps.current = 0;
+          onAdminCode();
+        }
+      }}>
+        <Title title={t.settingsTitle} />
+      </Pressable>
       <View style={{ paddingHorizontal: PAD, paddingTop: 14, gap: 14 }}>
         <Pressable accessibilityRole="button" onPress={onPremium} style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', borderRadius: 18, backgroundColor: C.deep, paddingHorizontal: 18, paddingVertical: 14 }}>
           <Icon name="star" color={C.gold} size={24} />
@@ -531,10 +539,6 @@ export function SettingsScreen({ t, state, now, settings, allowed, demo, onSetti
             {link(t.deleteAccount, onDelete, C.red)}
           </>}
         </View>
-        {/* 5 marta bosilsa, admin kodi so'raladi (kodni faqat egasi botdan oladi) */}
-        <Pressable accessible={false} onPress={() => { taps.current += 1; if (taps.current >= 5 && !demo) { taps.current = 0; onAdminCode(); } }} style={{ paddingVertical: 10 }}>
-          <T s={13} c={C.soft} style={{ textAlign: 'center' }}>{t.unofficial}</T>
-        </Pressable>
       </View>
     </ScrollView>
   );

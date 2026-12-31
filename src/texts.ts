@@ -27,7 +27,7 @@ const uz = {
     site_down: 'Universitet sayti hozir javob bermayapti. Birozdan keyin qayta urinib ko‘ring.',
     offline: 'Internetga ulanib bo‘lmadi. Aloqani tekshiring.',
     signed_out: 'Hisobdan chiqdingiz. Qaytadan kiring.',
-    no_server: 'Bu sinov versiyasi hali serverga ulanmagan. Hozircha namunani ko‘rishingiz mumkin.',
+    no_server: 'Server manzili sozlanmagan. Hozircha namunani ko‘rishingiz mumkin.',
     too_many_messages: 'Bir soatda juda ko‘p xabar yubordingiz. Birozdan keyin yozing.',
     blocked: 'Bu login uchun ilovaga kirishni admin yopgan.',
     empty: 'Login va parolni kiriting.',
@@ -93,7 +93,7 @@ const uz = {
   disconnectText: 'Shu saytning login-paroli va jadvali o‘chiriladi.', demoExitText: 'Namunadagi vazifalar o‘chadi.',
   logoutText: 'Eslatmalar to‘xtaydi. Reja shu telefonda qoladi. Uni ham o‘chirish uchun “Rejani o‘chirib chiqish”ni tanlang.',
   erasePlan: 'Rejani o‘chirib chiqish',
-  yes: 'Ha', no: 'Yo‘q', ok: 'Tushunarli', unofficial: 'Norasmiy dastur, sinov versiyasi',
+  yes: 'Ha', no: 'Yo‘q', ok: 'Tushunarli',
 
   payTitle: 'Birorta darsni o‘tkazib yubormang', free: 'Bepul',
   features: [
@@ -103,7 +103,7 @@ const uz = {
   ] as [string, boolean][],
   plans: ['1 oy', '3 oy', '6 oy', '1 yil'], perMonth: (price: string) => `oyiga ${price}`, alsoBot: 'Telegram botda ham shu login bilan ishlaydi',
   currency: 'so‘m', payButton: 'Premium olish',
-  payTest: 'Bu sinov versiyasi: to‘lov hali ulanmagan. Telegram botda pullik muddatingiz bo‘lsa, Premium o‘zi yoqiladi.',
+  paymentUnavailable: 'Ilova orqali to‘lov hozircha mavjud emas. Telegram botda pullik muddatingiz bo‘lsa, Premium o‘zi yoqiladi.',
   close: 'Yopish',
 
   nStarted: 'Dars boshlandi', nBefore: (m: number) => `Darsga ${m} daqiqa qoldi`, nChanged: 'Jadval o‘zgardi',
@@ -138,7 +138,7 @@ const ru: typeof uz = {
     site_down: 'Сайт университета сейчас не отвечает. Попробуйте немного позже.',
     offline: 'Нет подключения к интернету. Проверьте связь.',
     signed_out: 'Вы вышли из аккаунта. Войдите снова.',
-    no_server: 'Эта тестовая версия ещё не подключена к серверу. Пока можно посмотреть пример.',
+    no_server: 'Адрес сервера не настроен. Пока можно посмотреть пример.',
     too_many_messages: 'Слишком много сообщений за час. Напишите чуть позже.',
     blocked: 'Администратор закрыл доступ для этого логина.',
     empty: 'Введите логин и пароль.',
@@ -204,7 +204,7 @@ const ru: typeof uz = {
   disconnectText: 'Логин, пароль и расписание этого сайта будут удалены.', demoExitText: 'Задачи из демоверсии будут удалены.',
   logoutText: 'Напоминания прекратятся. План останется на этом телефоне. Чтобы удалить его, выберите «Удалить план и выйти».',
   erasePlan: 'Удалить план и выйти',
-  yes: 'Да', no: 'Нет', ok: 'Понятно', unofficial: 'Неофициальное приложение, тестовая версия',
+  yes: 'Да', no: 'Нет', ok: 'Понятно',
 
   payTitle: 'Не пропускайте ни одного занятия', free: 'Беспл.',
   features: [
@@ -214,7 +214,7 @@ const ru: typeof uz = {
   ],
   plans: ['1 месяц', '3 месяца', '6 месяцев', '1 год'], perMonth: (price) => `${price} в месяц`, alsoBot: 'Работает и в Telegram-боте с тем же логином',
   currency: 'сум', payButton: 'Оформить Premium',
-  payTest: 'Это тестовая версия: оплата ещё не подключена. Если в Telegram-боте у вас оплачен период, Premium включится сам.',
+  paymentUnavailable: 'Оплата в приложении пока недоступна. Если в Telegram-боте у вас оплачен период, Premium включится сам.',
   close: 'Закрыть',
 
   nStarted: 'Занятие началось', nBefore: (m) => `До занятия ${m} минут`, nChanged: 'Расписание изменилось',

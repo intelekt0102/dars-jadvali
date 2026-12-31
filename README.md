@@ -1,11 +1,11 @@
 # Kazan Schedule (Android, keyin iPhone)
 
-Qozon Islom universiteti talabalari uchun **norasmiy** jadval dasturi. Sinov versiyasi 0.5.2.
+Qozon Islom universiteti talabalari uchun dars jadvali va eslatmalar ilovasi.
 
-## Sinov versiyasi
+## Reja
 
 «Reja» bo‘limida test, topshiriq va imtihonlar qo‘lda kiritiladi. Muddatlar Toshkent vaqti bo‘yicha hisoblanadi.
-Shaxsiy vazifalar shu qurilmada saqlanadi. Hisob yoki namuna rejimidan chiqishda o‘chadi.
+Shaxsiy vazifalar shu qurilmada saqlanadi. Hisobdan chiqishda vazifalarni saqlash yoki o‘chirish mumkin. Namuna rejimidagi vazifalar undan chiqishda o‘chadi.
 
 ## APK yig‘ish
 

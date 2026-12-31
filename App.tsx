@@ -375,7 +375,7 @@ export default function App() {
           </SafeAreaView>
         ) : premiumOpen ? (
           <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
-            <PremiumScreen t={t} state={state} now={now} onClose={() => setPremiumOpen(false)} onPay={() => info(t.payTest)} />
+            <PremiumScreen t={t} state={state} now={now} onClose={() => setPremiumOpen(false)} onPay={() => info(t.paymentUnavailable)} />
           </SafeAreaView>
         ) : admin ? (
           <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
