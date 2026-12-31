@@ -7,6 +7,9 @@ for path in CommandLine.arguments.dropFirst() {
   let request = VNRecognizeTextRequest()
   request.usesLanguageCorrection = false
   try? VNImageRequestHandler(cgImage: image).perform([request])
-  let text = (request.results ?? []).compactMap { $0.topCandidates(1).first?.string }.joined(separator: " / ")
-  print("::notice::\((path as NSString).lastPathComponent): \(text.prefix(700))")
+  let text = (request.results ?? []).compactMap { box -> String? in
+    guard let word = box.topCandidates(1).first?.string else { return nil }
+    return "\(word) [\(Int(box.boundingBox.midX * 100)),\(Int((1 - box.boundingBox.midY) * 100))]"
+  }.joined(separator: " / ")
+  print("::notice::\((path as NSString).lastPathComponent): \(text.prefix(900))")
 }
