@@ -1,15 +1,16 @@
+import type { Task } from './planner';
 // Telefonda saqlash (token — himoyalangan xotirada) va server bilan aloqa.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
 import { Platform } from 'react-native';
 
-import type { Lang, Results, Settings, Site, State } from './types';
+import type { AdminCard, AdminStats, AdminUser, ChatMessage, Lang, Prices, Results, Settings, Site, State } from './types';
 
 export const SERVER = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/+$/, '');
 
 export const DEFAULT_SETTINGS: Settings = { started: true, before: true, changes: true, morning: false, minutes: 10 };
 
-const KEYS = { state: 'state', results: 'results', settings: 'settings', lang: 'lang', lastChange: 'lastChange', demo: 'demo' };
+const KEYS = { tasks: 'planner-v1', state: 'state', results: 'results', settings: 'settings', lang: 'lang', lastChange: 'lastChange', lastMessage: 'lastMessage', lastAdmin: 'lastAdmin', demo: 'demo' };
 
 async function read<T>(key: string, fallback: T): Promise<T> {
   try {
@@ -23,6 +24,8 @@ async function read<T>(key: string, fallback: T): Promise<T> {
 const write = (key: string, value: unknown) => AsyncStorage.setItem(key, JSON.stringify(value));
 
 export const saved = {
+  tasks: async (): Promise<Task[]> => JSON.parse((await AsyncStorage.getItem(KEYS.tasks)) ?? "[]"),
+  setTasks: (tasks: Task[]) => write(KEYS.tasks, tasks),
   state: () => read<State | null>(KEYS.state, null),
   setState: (value: State) => write(KEYS.state, value),
   results: () => read<Results | null>(KEYS.results, null),
@@ -33,12 +36,16 @@ export const saved = {
   setLang: (value: Lang) => write(KEYS.lang, value),
   lastChange: () => read<number | null>(KEYS.lastChange, null),
   setLastChange: (value: number) => write(KEYS.lastChange, value),
+  lastMessage: () => read<number>(KEYS.lastMessage, 0),
+  setLastMessage: (value: number) => write(KEYS.lastMessage, value),
+  lastAdmin: () => read<number>(KEYS.lastAdmin, 0),
+  setLastAdmin: (value: number) => write(KEYS.lastAdmin, value),
   demo: () => read<boolean>(KEYS.demo, false),
   setDemo: (value: boolean) => write(KEYS.demo, value),
   /** Hisobdan chiqish: til va eslatma sozlamalari qoladi. */
   clear: async () => {
     await token.set(null);
-    await AsyncStorage.multiRemove([KEYS.state, KEYS.results, KEYS.lastChange, KEYS.demo]);
+    await AsyncStorage.multiRemove([KEYS.tasks, KEYS.state, KEYS.results, KEYS.lastChange, KEYS.lastMessage, KEYS.lastAdmin, KEYS.demo]);
   },
 };
 
@@ -102,7 +109,25 @@ export const api = {
   state: (refresh: boolean, lang: Lang, seconds?: number) =>
     call<State>('GET', `/app/state?lang=${lang}${refresh ? '&refresh=1' : ''}`, undefined, seconds),
   results: (refresh: boolean) => call<Results>('GET', `/app/results${refresh ? '?refresh=1' : ''}`),
+  messages: () => call<{ messages: ChatMessage[] }>('GET', '/app/messages', undefined, 20),
+  sendMessage: (text: string) => call<{ messages: ChatMessage[] }>('POST', '/app/messages', { text }, 30),
+  push: (value: string) => call('POST', '/app/push', { token: value }, 20),
   logout: () => call('POST', '/app/logout', undefined, 10),
   removeSite: (site: Site) => call<State>('DELETE', `/app/site/${site}`),
   removeAccount: () => call('DELETE', '/app/account'),
+};
+
+export const adminApi = {
+  activate: (code: string) => call<AdminStats>('POST', '/app/admin/activate', { code }, 20),
+  leave: () => call('POST', '/app/admin/leave', undefined, 20),
+  stats: () => call<AdminStats>('GET', '/app/admin/stats', undefined, 30),
+  users: (kind: string, query: string, offset: number) =>
+    call<{ users: AdminUser[]; total: number }>('GET', `/app/admin/users?kind=${kind}&offset=${offset}&q=${encodeURIComponent(query)}`, undefined, 30),
+  user: (id: number) => call<AdminCard>('GET', `/app/admin/users/${id}`, undefined, 30),
+  grant: (id: number, period: string) => call<AdminCard>('POST', `/app/admin/users/${id}/grant`, { period }, 30),
+  end: (id: number) => call<AdminCard>('POST', `/app/admin/users/${id}/end`, undefined, 30),
+  message: (id: number, text: string) => call<AdminCard>('POST', `/app/admin/users/${id}/message`, { text }, 30),
+  block: (id: number, blocked: boolean) => call<AdminCard>('POST', `/app/admin/users/${id}/block`, { blocked }, 30),
+  broadcast: (kind: string, text: string) => call<{ sent: number }>('POST', '/app/admin/broadcast', { kind, text }, 60),
+  prices: (prices: Prices) => call<AdminStats>('POST', '/app/admin/prices', { prices }, 30),
 };

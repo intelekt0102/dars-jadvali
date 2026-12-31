@@ -4,6 +4,11 @@ on:
   push:
     branches: [main]
   workflow_dispatch:
+    inputs:
+      require_push:
+        description: Require Android Firebase configuration and API URL
+        type: boolean
+        default: false
 
 jobs:
   apk:
@@ -24,6 +29,32 @@ jobs:
           java-version: 17
       - run: npm ci
       - run: npm run check
+      - name: Prepare Android Firebase client settings
+        env:
+          CLIENT_CONFIG: ${{ secrets.GOOGLE_SERVICES_JSON }}
+          REQUIRE_PUSH: ${{ inputs.require_push }}
+        run: |
+          node <<'NODE'
+          const fs = require('node:fs');
+          const raw = process.env.CLIENT_CONFIG?.trim();
+          if (process.env.REQUIRE_PUSH === 'true' &&
+              (!raw || !process.env.EXPO_PUBLIC_API_URL?.startsWith('https://'))) {
+            throw Error('Push build requires GOOGLE_SERVICES_JSON and an HTTPS API_URL');
+          }
+          if (!raw) {
+            console.log('Building without Firebase push');
+            process.exit(0);
+          }
+          let data;
+          try { data = JSON.parse(raw); } catch { throw Error('Invalid Android client JSON'); }
+          const pkg = require('./app.json').expo.android.package;
+          if (!data || data.private_key || data.type === 'service_account' ||
+              !data.project_info?.project_number || !Array.isArray(data.client) ||
+              !data.client.some(c => c.client_info?.android_client_info?.package_name === pkg)) {
+            throw Error('Expected Android client configuration for ' + pkg);
+          }
+          fs.writeFileSync('google-services.json', raw, {mode: 0o600});
+          NODE
       - name: Android loyihasini hosil qilish
         run: npx expo prebuild --platform android --no-install
         env:

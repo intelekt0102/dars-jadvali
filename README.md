@@ -1,13 +1,18 @@
 # Kazan Schedule (Android, keyin iPhone)
 
-Qozon Islom universiteti talabalari uchun **norasmiy** jadval dasturi. Sinov versiyasi 0.1.
+Qozon Islom universiteti talabalari uchun **norasmiy** jadval dasturi. Sinov versiyasi 0.5.0.
 
-## APK olish
-1. Shu papkadagi fayllarni GitHub'dagi YANGI repository'ga yuklang (bot repository'siga emas!).
-2. `Settings → Secrets and variables → Actions → Variables → New variable`: nomi `API_URL`, qiymati — Railway bergan manzil (`https://...up.railway.app`). Bu qadamsiz dastur faqat «namuna» rejimida ishlaydi.
-3. `Actions → Android APK` tugashini kuting, pastdagi `dars-jadvali-apk` ni yuklab oling. Ichidagi `app-release.apk` ni telefonga o'rnating.
+## Sinov versiyasi
 
-API_URL keyin qo'shilsa: `Actions → Android APK → Run workflow`.
+«Reja» bo‘limida test, topshiriq va imtihonlar qo‘lda kiritiladi. Muddatlar Toshkent vaqti bo‘yicha hisoblanadi.
+Shaxsiy vazifalar shu qurilmada saqlanadi. Hisob yoki namuna rejimidan chiqishda o‘chadi.
+
+## APK yig‘ish
+
+1. GitHub Actions uchun API_URL o‘zgaruvchisiga serverning HTTPS manzilini kiriting. Usiz faqat namuna rejimi ishlaydi.
+2. Firebase talab qilinsa, GOOGLE_SERVICES_JSON nomli GitHub Actions secret qiymatiga Android ilovasining google-services.json matnini joylang. Serverning FIREBASE_KEY kalitini bu yerga qo‘ymang.
+3. Actions → Android APK → Run workflow orqali sinov branch’ini tanlang. Push kerak bo‘lsa require_push parametrini yoqing. Bu holda konfiguratsiyasiz yig‘ish xato bilan to‘xtaydi.
+4. Ish tugagach dars-jadvali-apk artefaktini oching. APK imzolash kaliti eski nusxadan farq qilsa, yangilab o‘rnatish ishlamasligi mumkin. O‘chirishdan avval shaxsiy vazifalarni saqlang.
 
 ## Tuzilishi
 - `App.tsx` — holat, yangilash, ekranlar orasida yurish
@@ -18,3 +23,5 @@ API_URL keyin qo'shilsa: `Actions → Android APK → Run workflow`.
 - Server — botdagi `mobile_api.py`
 
 Tekshirish: `npm ci && npm run check`. Hozir APK sinov kaliti bilan imzolanadi; Google Play uchun alohida kalit kerak bo'ladi.
+
+Push (Firebase): `google-services.json` ni loyiha ildiziga qo'ying (repozitoriyga yuklanmaydi). U bo'lmasa ham ilova yig'iladi, faqat push ishlamaydi.

@@ -74,7 +74,7 @@ export function subjectColors(days: Day[]) {
 }
 
 type IconName = 'today' | 'week' | 'results' | 'settings' | 'left' | 'right' | 'change' | 'close' | 'check' | 'minus' | 'alert'
-  | 'bell' | 'sun' | 'lock' | 'star' | 'globe' | 'open' | 'list' | 'grid' | 'book' | 'letters' | 'scale' | 'pen' | 'cap' | 'video' | 'news';
+  | 'bell' | 'sun' | 'lock' | 'star' | 'globe' | 'open' | 'list' | 'grid' | 'book' | 'letters' | 'scale' | 'pen' | 'cap' | 'video' | 'news' | 'chat' | 'send';
 
 export function Icon({ name, color = C.ink, size = 24, width = 2 }: { name: IconName; color?: string; size?: number; width?: number }) {
   const p = { stroke: color, strokeWidth: width, strokeLinecap: 'round' as const, strokeLinejoin: 'round' as const, fill: 'none' };
@@ -99,6 +99,8 @@ export function Icon({ name, color = C.ink, size = 24, width = 2 }: { name: Icon
       {name === 'cap' && <Path d="M12 5L2.5 9.5 12 14l9.5-4.5L12 5zM6.5 11.6V16c1.5 1.6 9.5 1.6 11 0v-4.4M21.5 9.5V15" {...p} />}
       {name === 'video' && <><Rect x={3} y={6} width={12} height={12} rx={2.5} {...p} /><Path d="M15 11l6-3v8l-6-3" {...p} /></>}
       {name === 'news' && <><Path d="M4 10v4h3l8 4V6l-8 4H4z" {...p} /><Path d="M18.5 9.5a3.5 3.5 0 0 1 0 5" {...p} /></>}
+      {name === 'chat' && <Path d="M5 5h14a2 2 0 0 1 2 2v8a2 2 0 0 1-2 2h-8l-5 4v-4H5a2 2 0 0 1-2-2V7a2 2 0 0 1 2-2zM8 9.5h8M8 12.7h5" {...p} />}
+      {name === 'send' && <Path d="M4 12L20 4l-5 16-3.5-6.5L4 12zM11.5 13.5L20 4" {...p} />}
       {name === 'left' && <Path d="M15 5l-7 7 7 7" {...p} />}
       {name === 'right' && <Path d="M9 5l7 7-7 7" {...p} />}
       {name === 'change' && <Path d="M20 11a8 8 0 0 0-14-4.5L4 9M4 4v5h5M4 13a8 8 0 0 0 14 4.5L20 15M20 20v-5h-5" {...p} />}

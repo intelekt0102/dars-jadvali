@@ -2,17 +2,17 @@
   "expo": {
     "name": "Kazan Schedule",
     "slug": "dars-jadvali",
-    "version": "0.1.0",
+    "version": "0.5.0",
     "orientation": "portrait",
     "icon": "./assets/icon.png",
     "userInterfaceStyle": "light",
     "ios": {
       "supportsTablet": false,
-      "bundleIdentifier": "uz.darsjadvali.app"
+      "bundleIdentifier": "uz.kazanschedule.app"
     },
     "android": {
-      "package": "uz.darsjadvali.app",
-      "versionCode": 1,
+      "package": "uz.kazanschedule.app",
+      "versionCode": 6,
       "allowBackup": false,
       "adaptiveIcon": {
         "foregroundImage": "./assets/adaptive.png",

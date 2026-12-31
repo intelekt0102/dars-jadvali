@@ -1,11 +1,11 @@
-import React, { useMemo, useState } from 'react';
+import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react';
 import { KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 
 import {
   changeLines, clock, dateText, dayKey, dayTitle, daysBetween, focusLesson, mondayOf, rangeText, shiftDay, STARTED_MINUTES, weekday,
 } from './logic';
 import type { Texts } from './texts';
-import type { Lang, Lesson, Results, Settings, Site, State } from './types';
+import type { ChatMessage, Lang, Lesson, Results, Settings, Site, State } from './types';
 import { Button, C, Icon, NightScene, Segments, styles, subjectColors, subjectIcon, T } from './ui';
 
 const PAD = 20;
@@ -114,8 +114,8 @@ export function LoginScreen({ t, adding, relogin, busy, error, onLogin, onDemo, 
 
 type Common = { t: Texts; lang: Lang; state: State; now: number; refreshing: boolean; onRefresh: () => void };
 
-export function TodayScreen({ t, lang, state, now, refreshing, offline, demo, onRefresh, onExitDemo, onRelogin }: Common & {
-  offline: boolean; demo: boolean; onExitDemo: () => void; onRelogin: (site: Site) => void;
+export function TodayScreen({ summary, t, lang, state, now, refreshing, offline, demo, onRefresh, onExitDemo, onRelogin }: Common & {
+  summary: React.ReactNode; offline: boolean; demo: boolean; onExitDemo: () => void; onRelogin: (site: Site) => void;
 }) {
   const today = dayKey(now);
   const [picked, setPicked] = useState<string | null>(null);
@@ -179,6 +179,7 @@ export function TodayScreen({ t, lang, state, now, refreshing, offline, demo, on
         </> : <T w={600} s={16} c="#FFFFFF">{t.noNext}</T>}
       </View>
 
+      {summary}
       <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 16, paddingTop: 16 }}>
         {strip.map((key, index) => {
           const on = key === selected;
@@ -438,15 +439,17 @@ export function premiumLine(state: State, now: number, t: Texts) {
   return state.trial ? t.premiumTrial(Math.max(1, days)) : days > 3650 ? t.premiumForever : t.premiumUntil(dateText(dayKey(Date.parse(state.until)), t));
 }
 
-export function SettingsScreen({ t, state, now, settings, allowed, demo, onSettings, onAllow, onTest, onPremium, onConnect, onDisconnect, onLang, onLogout, onDelete }: {
+export function SettingsScreen({ t, state, now, settings, allowed, demo, onSettings, onAllow, onTest, onPremium, onSupport, onAdmin, onAdminCode, onConnect, onDisconnect, onLang, onLogout, onDelete }: {
   t: Texts; state: State; now: number; settings: Settings; allowed: boolean; demo: boolean;
-  onSettings: (value: Settings) => void; onAllow: () => void; onTest: () => void; onPremium: () => void;
+  onSettings: (value: Settings) => void; onAllow: () => void; onTest: () => void; onPremium: () => void; onSupport: () => void; onAdmin: () => void; onAdminCode: () => void;
   onConnect: (site: Site) => void; onDisconnect: (site: Site) => void; onLang: () => void; onLogout: () => void; onDelete: () => void;
 }) {
   const rows: ['started' | 'before' | 'changes' | 'morning', string, string, 'bell' | 'today' | 'change' | 'sun', boolean][] = [
     ['started', t.setStarted, t.hintStarted, 'bell', false], ['before', t.setBefore, t.hintBefore(settings.minutes), 'today', true],
     ['changes', t.setChanges, t.hintChanges, 'change', true], ['morning', t.setMorning, t.hintMorning, 'sun', true],
   ];
+  const unread = state.messages?.unread ?? 0;
+  const taps = useRef(0);
   const link = (title: string, onPress: () => void, color: string = C.green) => (
     <Pressable accessibilityRole="button" onPress={onPress} style={{ minHeight: 44, justifyContent: 'center' }}><T w={700} s={14} c={color}>{title}</T></Pressable>
   );
@@ -459,6 +462,13 @@ export function SettingsScreen({ t, state, now, settings, allowed, demo, onSetti
           <Icon name="star" color={C.gold} size={24} />
           <View style={{ flex: 1, marginHorizontal: 14 }}><T w={700} s={17} c="#FFFFFF">{t.premium}</T><T s={13} c="#D6EDE9">{premiumLine(state, now, t)}</T></View><Icon name="right" color="#FFFFFF" size={20} width={2.4} />
         </Pressable>
+        {state.admin && !demo ? (
+          <Pressable accessibilityRole="button" onPress={onAdmin} style={[styles.card, styles.row, { minHeight: 64 }]}>
+            <Icon name="grid" color={C.green} size={22} />
+            <View style={{ flex: 1 }}><T w={700} s={16}>Admin panel</T><T s={13} w={state.admin.waiting ? 700 : 500} c={state.admin.waiting ? C.orange : C.soft}>{state.admin.waiting ? `${state.admin.waiting} kishi javob kutmoqda` : 'Talabalar, Premium, xabarlar'}</T></View>
+            <Icon name="right" color={C.soft} size={20} width={2.4} />
+          </Pressable>
+        ) : null}
         {allowed ? null : (
           <Pressable accessibilityRole="button" onPress={onAllow} style={{ borderRadius: 14, backgroundColor: '#FBE0DC', padding: 14 }}><T w={600} s={14} c="#7A1B12">{t.noPermission}</T></Pressable>
         )}
@@ -495,6 +505,14 @@ export function SettingsScreen({ t, state, now, settings, allowed, demo, onSetti
           {link(t.testReminder, onTest)}
         </View>
 
+        {demo ? null : (
+          <Pressable accessibilityRole="button" onPress={onSupport} style={[styles.card, styles.row, { minHeight: 64 }]}>
+            <Icon name="chat" color={C.green} size={22} />
+            <View style={{ flex: 1 }}><T w={600} s={15}>{t.support}</T><T s={13} w={unread ? 700 : 500} c={unread ? C.green : C.soft}>{unread ? t.supportNew(unread) : t.supportHint}</T></View>
+            <Icon name="right" color={C.soft} size={20} width={2.4} />
+          </Pressable>
+        )}
+
         <T w={700} s={15}>{t.accounts}</T>
         <View style={[styles.card, { marginTop: -6 }]}>
           {(['uz', 'ru'] as Site[]).map((site) => {
@@ -513,22 +531,114 @@ export function SettingsScreen({ t, state, now, settings, allowed, demo, onSetti
             {link(t.deleteAccount, onDelete, C.red)}
           </>}
         </View>
-        <T s={13} c={C.soft} style={{ textAlign: 'center' }}>{t.unofficial}</T>
+        {/* 5 marta bosilsa, admin kodi so'raladi (kodni faqat egasi botdan oladi) */}
+        <Pressable accessible={false} onPress={() => { taps.current += 1; if (taps.current >= 5 && !demo) { taps.current = 0; onAdminCode(); } }} style={{ paddingVertical: 10 }}>
+          <T s={13} c={C.soft} style={{ textAlign: 'center' }}>{t.unofficial}</T>
+        </Pressable>
       </View>
     </ScrollView>
   );
 }
 
-// ---------- 6. Premium ----------
+// ---------- 6. Admin bilan aloqa ----------
+
+const CHAT_SECONDS = 10;
+
+export function SupportScreen({ t, load, send, onClose, errorCode }: {
+  t: Texts; load: () => Promise<ChatMessage[]>; send: (text: string) => Promise<ChatMessage[]>; onClose: () => void; errorCode: (error: unknown) => string;
+}) {
+  const [messages, setMessages] = useState<ChatMessage[] | null>(null);
+  const [text, setText] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const list = useRef<React.ComponentRef<typeof ScrollView>>(null);
+  const alive = useRef(true);
+  const sending = useRef(false);
+
+  const refresh = useCallback(async (quiet: boolean) => {
+    try {
+      const next = await load();
+      if (!alive.current || sending.current) return;
+      setMessages(next); setError(null);
+    } catch (problem) {
+      if (alive.current && !quiet) setError(errorCode(problem));
+    }
+  }, [load, errorCode]);
+
+  useEffect(() => {
+    alive.current = true;
+    refresh(false);
+    const timer = setInterval(() => refresh(true), CHAT_SECONDS * 1000);
+    return () => { alive.current = false; clearInterval(timer); };
+  }, [refresh]);
+
+  const submit = async () => {
+    const body = text.trim();
+    if (!body || sending.current) return;
+    sending.current = true;
+    setBusy(true); setError(null);
+    try {
+      const next = await send(body);
+      if (alive.current) { setMessages(next); setText(''); }
+    } catch (problem) {
+      if (alive.current) setError(errorCode(problem));   // yozilgan matn joyida qoladi
+    } finally {
+      sending.current = false;
+      if (alive.current) setBusy(false);
+    }
+  };
+
+  return (
+    <KeyboardAvoidingView style={{ flex: 1, backgroundColor: C.ground }} behavior={Platform.OS === 'ios' ? 'padding' : 'height'}>
+      <View style={{ flexDirection: 'row', alignItems: 'center', gap: 4, paddingHorizontal: 10, paddingVertical: 8 }}>
+        <Pressable accessibilityRole="button" accessibilityLabel={t.back} onPress={onClose} style={{ width: 44, height: 44, alignItems: 'center', justifyContent: 'center' }}><Icon name="left" width={2.4} /></Pressable>
+        <T w={800} s={20} accessibilityRole="header" numberOfLines={1} style={{ flex: 1 }}>{t.support}</T>
+      </View>
+      <ScrollView ref={list} style={{ flex: 1 }} keyboardShouldPersistTaps="handled" contentContainerStyle={{ flexGrow: 1, justifyContent: 'flex-end', padding: PAD, gap: 8 }} onContentSizeChange={() => list.current?.scrollToEnd({ animated: false })}>
+        {messages === null ? (error ? null : <T s={14} c={C.soft} style={{ textAlign: 'center' }}>{t.loading}</T>)
+          : messages.length ? messages.map((message) => {
+            const at = Date.parse(message.at);
+            return (
+              <View key={message.id} accessible style={{ maxWidth: '84%', alignSelf: message.admin ? 'flex-start' : 'flex-end', borderRadius: 18, paddingHorizontal: 14, paddingVertical: 10, backgroundColor: message.admin ? C.card : C.green, borderWidth: 1, borderColor: message.admin ? C.line : C.green }}>
+                {message.admin ? <T w={700} s={13} c={C.green}>{t.supportAdmin}</T> : null}
+                <T s={15} c={message.admin ? C.ink : '#FFFFFF'} selectable>{message.text}</T>
+                <T s={12} c={message.admin ? C.soft : '#D6EDE9'} style={{ marginTop: 3, textAlign: 'right' }}>{`${dateText(dayKey(at), t)}, ${clock(message.at)}`}</T>
+              </View>
+            );
+          }) : <T s={15} c={C.soft} style={{ textAlign: 'center', paddingVertical: 24 }}>{t.supportEmpty}</T>}
+      </ScrollView>
+      <View style={{ backgroundColor: C.card, borderTopWidth: 1, borderTopColor: C.line, paddingHorizontal: 14, paddingVertical: 10, gap: 6 }}>
+        {error ? <T w={600} s={14} c={C.red} accessibilityLiveRegion="polite">{t.errors[error] ?? t.errors.other}</T> : null}
+        <View style={{ flexDirection: 'row', alignItems: 'flex-end', gap: 10 }}>
+          <TextInput
+            accessibilityLabel={t.supportInput} value={text} onChangeText={setText} placeholder={t.supportInput} placeholderTextColor="#66727F" multiline maxLength={2000}
+            style={{ flex: 1, minHeight: 48, maxHeight: 130, borderWidth: 1.5, borderColor: '#8E9BA7', borderRadius: 14, paddingHorizontal: 14, paddingVertical: 11, fontFamily: 'Onest_500Medium', fontSize: 16, color: C.ink }}
+          />
+          <Pressable accessibilityRole="button" accessibilityLabel={t.supportSend} accessibilityState={{ disabled: busy || !text.trim() }} disabled={busy || !text.trim()} onPress={submit}
+            style={{ width: 48, height: 48, borderRadius: 14, alignItems: 'center', justifyContent: 'center', backgroundColor: C.green, opacity: busy || !text.trim() ? 0.5 : 1 }}><Icon name="send" color="#FFFFFF" size={22} /></Pressable>
+        </View>
+        <T s={12} c={C.soft}>{t.supportNoPassword}</T>
+      </View>
+    </KeyboardAvoidingView>
+  );
+}
+
+// ---------- 7. Premium ----------
+
+const DEFAULT_PRICES = { '1m': 15000, '3m': 39000, '6m': 69000, '1y': 119000 };
+const spaced = (value: number) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
 export function PremiumScreen({ t, state, now, onClose, onPay }: { t: Texts; state: State; now: number; onClose: () => void; onPay: () => void }) {
   const [plan, setPlan] = useState(3);
+  const prices = { ...DEFAULT_PRICES, ...state.prices };
+  const plans: [number, number][] = [[1, prices['1m']], [3, prices['3m']], [6, prices['6m']], [12, prices['1y']]];
 
   return (
     <ScrollView style={{ flex: 1, backgroundColor: C.deep }} contentContainerStyle={{ flexGrow: 1, padding: 20, paddingTop: 8 }}>
       <Pressable accessibilityRole="button" accessibilityLabel={t.close} onPress={onClose} style={{ width: 44, height: 44, marginLeft: -10, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" color="#FFFFFF" width={2.4} /></Pressable>
       <T w={800} s={28} c="#FFFFFF" accessibilityRole="header" style={{ letterSpacing: -0.5 }}>{t.payTitle}</T>
       <T w={600} s={14} c={C.gold} style={{ marginTop: 4 }}>{premiumLine(state, now, t)}</T>
+      {state.premium && !state.trial ? <T s={14} c="#D6EDE9">{t.alsoBot}</T> : null}
       <View style={{ flexDirection: 'row', marginTop: 14, paddingBottom: 4 }}>
         <View style={{ flex: 1 }} /><T w={600} s={13} c={C.mint} style={{ width: 58, textAlign: 'center' }}>{t.free}</T><T w={600} s={13} c={C.mint} style={{ width: 70, textAlign: 'center' }}>{t.premium}</T>
       </View>
@@ -540,7 +650,9 @@ export function PremiumScreen({ t, state, now, onClose, onPay }: { t: Texts; sta
         </View>
       ))}
       <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
-        {t.plans.map(([name, price, per], index) => {
+        {t.plans.map((name, index) => {
+          const [months, value] = plans[index];
+          const price = spaced(value), per = t.perMonth(spaced(Math.round(value / months / 100) * 100));
           const on = index === plan;
           return (
             <Pressable key={name} accessibilityRole="radio" accessibilityState={{ checked: on }} onPress={() => setPlan(index)}

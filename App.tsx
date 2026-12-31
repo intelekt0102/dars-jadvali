@@ -9,15 +9,18 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, BackHandler, Linking, Platform, Pressable, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { AdminCodeScreen, AdminScreen } from './src/admin';
+import { Planner, Summary } from './src/PlannerScreen';
+import type { Task } from './src/planner';
 import { demoResults, demoState } from './src/demo';
-import { askPermission, handleChanges, hasPermission, reschedule, startBackground, stopBackground, testReminder } from './src/notify';
-import { LoginScreen, PremiumScreen, ResultsScreen, SettingsScreen, TodayScreen, WeekScreen } from './src/screens';
+import { askPermission, handleAdmin, handleChanges, handleMessages, hasPermission, reschedule, startBackground, startPush, stopBackground, testReminder, watchPushToken, whenPulled } from './src/notify';
+import { LoginScreen, PremiumScreen, ResultsScreen, SettingsScreen, SupportScreen, TodayScreen, WeekScreen } from './src/screens';
 import { api, ApiError, DEFAULT_SETTINGS, saved, token } from './src/store';
 import { TEXTS } from './src/texts';
-import type { Lang, Results, Settings, Site, State } from './src/types';
+import type { ChatMessage, Lang, Results, Settings, Site, State } from './src/types';
 import { C, Icon, T } from './src/ui';
 
-type Tab = 'today' | 'week' | 'results' | 'settings';
+type Tab = 'list' | 'today' | 'week' | 'results' | 'settings';
 
 const codeOf = (error: unknown) => (error instanceof ApiError ? error.code : 'other');
 
@@ -31,6 +34,8 @@ export default function App() {
   const [demo, setDemo] = useState(false);
   const [tab, setTab] = useState<Tab>('today');
   const [premiumOpen, setPremiumOpen] = useState(false);
+  const [supportOpen, setSupportOpen] = useState(false);
+  const [admin, setAdmin] = useState<'code' | 'panel' | null>(null);
   const [adding, setAdding] = useState<Site | null>(null);
   const [busy, setBusy] = useState(false);
   const [loginError, setLoginError] = useState<string | null>(null);
@@ -39,6 +44,8 @@ export default function App() {
   const [resultsBusy, setResultsBusy] = useState(false);
   const [resultsError, setResultsError] = useState<string | null>(null);
   const [allowed, setAllowed] = useState(true);
+  const [tasks, setTasks] = useState<Task[]>([]);
+  const [storageError, setStorageError] = useState(false);
   const [now, setNow] = useState(Date.now());
 
   const t = TEXTS[lang];
@@ -58,7 +65,8 @@ export default function App() {
     await saved.clear();
     await reschedule(null).catch(() => {});
     await stopBackground();
-    setState(null); setResults(null); setDemo(false); setAdding(null); setPremiumOpen(false); setTab('today'); setOffline(false);
+    setState(null); setResults(null); setDemo(false); setAdding(null); setPremiumOpen(false); setSupportOpen(false); setAdmin(null); setTab('today'); setOffline(false);
+    setTasks([]); setStorageError(false);
     setLoginError(error);
   }, []);
 
@@ -66,6 +74,8 @@ export default function App() {
     setState(next);
     await saved.setState(next);
     await handleChanges(next, false);
+    await handleMessages(next, false);
+    await handleAdmin(next, false);
     await reschedule(next);
   }, []);
 
@@ -87,11 +97,17 @@ export default function App() {
     setRefreshing(true);
 
     try {
-      const next = await api.state(true, ref.lang);
-      if (session !== ref.session) return;   // shu orada hisobdan chiqildi
-      ref.last = Date.now();
-      setOffline(false);
-      await accept(next);
+      // Sayt band bo'lsa, server saqlangan jadvalni darhol beradi; yangisi tayyor bo'lguncha qayta so'raymiz
+      for (let attempt = 0; attempt < 10; attempt += 1) {
+        const next = await api.state(true, ref.lang);
+        if (session !== ref.session) return;   // shu orada hisobdan chiqildi
+        ref.last = Date.now();
+        setOffline(false);
+        await accept(next);
+        if (!next.pending) break;
+        await new Promise((resolve) => setTimeout(resolve, 2000));
+        if (session !== ref.session) return;
+      }
     } catch (error) {
       if (session !== ref.session) return;
       if (codeOf(error) === 'signed_out') await leave('signed_out');
@@ -128,6 +144,9 @@ export default function App() {
       const [language, options, isDemo, key, old, oldResults] = await Promise.all([
         saved.lang(), saved.settings(), saved.demo(), token.get(), saved.state(), saved.results(),
       ]);
+      if (isDemo || (key && old)) {
+        try { setTasks(await saved.tasks()); } catch { setStorageError(true); }
+      }
       setLangState(language); setSettings(options); setDemo(isDemo);
       if (isDemo) setState(demoState(Date.now(), language));
       else if (key && old) { setState(old); setResults(oldResults); }
@@ -141,8 +160,14 @@ export default function App() {
   useEffect(() => {
     if (!ready || !signedIn) return;
     sync(false);
-    if (!live.current.demo) startBackground();
+    if (!live.current.demo) { startBackground(); startPush(); }
   }, [ready, signedIn, sync]);
+
+  useEffect(() => {
+    whenPulled((next) => { if (live.current.signedIn && !live.current.demo) setState(next); });
+    const stop = watchPushToken();
+    return () => { whenPulled(null); stop(); };
+  }, []);
 
   useEffect(() => {
     const timer = setInterval(() => setNow(Date.now()), 15_000);
@@ -164,14 +189,36 @@ export default function App() {
 
   useEffect(() => {
     const handler = BackHandler.addEventListener('hardwareBackPress', () => {
-      if (premiumOpen) setPremiumOpen(false);
+      if (admin === 'panel') return false;      // panel ichida o'zi orqaga qaytadi
+      if (admin) setAdmin(null);
+      else if (premiumOpen) setPremiumOpen(false);
+      else if (supportOpen) setSupportOpen(false);
       else if (adding) setAdding(null);
       else if (state && tab !== 'today') setTab('today');
       else return false;
       return true;
     });
     return () => handler.remove();
-  }, [premiumOpen, adding, state, tab]);
+  }, [admin, premiumOpen, supportOpen, adding, state, tab]);
+
+  /** Suhbat ochilganda javoblar o'qilgan bo'ladi: belgi ham o'chadi. */
+  const chat = useCallback(async (request: Promise<{ messages: ChatMessage[] }>) => {
+    const session = live.current.session;
+    try {
+      const { messages } = await request;
+      if (session === live.current.session) {
+        const last = Math.max(0, ...messages.map((message) => message.id));
+        if (last) await saved.setLastMessage(last);
+        setState((old) => (old?.messages?.unread ? { ...old, messages: { unread: 0, last } } : old));
+      }
+      return messages;
+    } catch (error) {
+      if (session === live.current.session && codeOf(error) === 'signed_out') await leave('signed_out');
+      throw error;
+    }
+  }, [leave]);
+  const loadChat = useCallback(() => chat(api.messages()), [chat]);
+  const sendChat = useCallback((text: string) => chat(api.sendMessage(text)), [chat]);
 
   const login = async (site: Site, username: string, password: string) => {
     if (busy) return;
@@ -187,6 +234,7 @@ export default function App() {
       setAllowed(await askPermission());
       await accept(answer.state);
       setAdding(null);
+      startPush();   // ikkinchi sayt ulansa ham kirish kaliti yangilanadi
     } catch (error) {
       if (codeOf(error) === 'signed_out') await leave('signed_out');
       else setLoginError(codeOf(error));
@@ -226,7 +274,14 @@ export default function App() {
 
   if (!ready || (!fonts && !fontError)) return <View style={{ flex: 1, backgroundColor: C.ground }} />;
 
-  const tabs: [Tab, string][] = [['today', t.tabToday], ['week', t.tabWeek], ['results', t.tabResults], ['settings', t.tabSettings]];
+  const saveTasks = async (next: Task[]) => {
+    const session = live.current.session;
+    await saved.setTasks(next);
+    if (session !== live.current.session) return;
+    setTasks(next);
+    await reschedule(state).catch(() => info(lang === 'uz' ? 'Eslatma rejalashtirilmadi' : 'Не удалось настроить напоминание'));
+  };
+  const tabs: [Tab, string][] = [['today', t.tabToday], ['week', t.tabWeek], ['list', lang === 'uz' ? 'Reja' : 'План'], ['results', t.tabResults], ['settings', t.tabSettings]];
   const common = state && { t, lang, state, now, refreshing, onRefresh: () => sync(true) };
   const full = !state || adding;
 
@@ -242,10 +297,20 @@ export default function App() {
           <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
             <PremiumScreen t={t} state={state} now={now} onClose={() => setPremiumOpen(false)} onPay={() => info(t.payTest)} />
           </SafeAreaView>
+        ) : admin ? (
+          <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
+            {admin === 'code' ? <AdminCodeScreen onClose={() => setAdmin(null)} onDone={() => { setAdmin('panel'); sync(true); }} />
+              : <AdminScreen confirm={confirm} onClose={() => { setAdmin(null); sync(true); }} onLeft={() => { setAdmin(null); sync(true); }} />}
+          </SafeAreaView>
+        ) : supportOpen ? (
+          <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
+            <SupportScreen t={t} load={loadChat} send={sendChat} errorCode={codeOf} onClose={() => setSupportOpen(false)} />
+          </SafeAreaView>
         ) : (
           <>
             <View style={{ flex: 1 }}>
-              {tab === 'today' && common ? <TodayScreen {...common} offline={offline} demo={demo} onExitDemo={() => leave(null)} onRelogin={(site) => { setLoginError(null); setAdding(site); }} /> : null}
+              {tab === 'today' && common ? <TodayScreen {...common} summary={<Summary {...{tasks, now, lang}} open={() => setTab('list')} />} offline={offline} demo={demo} onExitDemo={() => tasks.length ? confirm(t.demoExit, t.logoutText, () => leave(null)) : leave(null)} onRelogin={(site) => { setLoginError(null); setAdding(site); }} /> : null}
+              {tab === 'list' ? <Planner {...{tasks, now, lang, state, allowed, storageError}} save={saveTasks} allow={allow} /> : null}
               {tab === 'week' && common ? <WeekScreen {...common} /> : null}
               {tab === 'results' ? <ResultsScreen t={t} lang={lang} state={state} now={now} results={results} busy={resultsBusy} error={resultsError} onRefresh={() => loadResults(true)} onPremium={() => setPremiumOpen(true)} /> : null}
               {tab === 'settings' ? (
@@ -254,6 +319,9 @@ export default function App() {
                   onSettings={changeSettings} onAllow={allow}
                   onTest={async () => { if (!(await askPermission())) { setAllowed(false); return; } await testReminder(); info(t.testSent); }}
                   onPremium={() => setPremiumOpen(true)}
+                  onSupport={() => setSupportOpen(true)}
+                  onAdmin={() => setAdmin('panel')}
+                  onAdminCode={() => setAdmin(state.admin ? 'panel' : 'code')}
                   onConnect={(site) => { setLoginError(null); setAdding(site); }}
                   onDisconnect={(site) => confirm(t.disconnect, t.disconnectText, async () => {
                     try { await accept(await api.removeSite(site)); if (site === 'uz') setResults(null); } catch (error) { info(t.errors[codeOf(error)] ?? t.errors.other); }
@@ -273,8 +341,9 @@ export default function App() {
                   const on = key === tab;
                   return (
                     <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(key)} style={{ flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                      {key === 'settings' && (state.messages?.unread || state.admin?.waiting) ? <View style={{ position: 'absolute', top: 5, right: '30%', width: 9, height: 9, borderRadius: 5, backgroundColor: C.red }} /> : null}
                       <Icon name={key} color={on ? C.green : C.soft} width={on ? 2.3 : 2} />
-                      <T w={on ? 700 : 600} s={12} c={on ? C.green : C.soft} numberOfLines={1}>{title}</T>
+                      <T w={on ? 700 : 600} s={12} adjustsFontSizeToFit c={on ? C.green : C.soft} numberOfLines={1}>{title}</T>
                     </Pressable>
                   );
                 })}
