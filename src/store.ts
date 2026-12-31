@@ -1,5 +1,5 @@
 import { usableState } from './snapshot';
-import { parseTasks, type Task } from './planner';
+import { planStorage } from './planStorage';
 // Telefonda saqlash (token — himoyalangan xotirada) va server bilan aloqa.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
@@ -11,7 +11,7 @@ export const SERVER = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/
 
 export const DEFAULT_SETTINGS: Settings = { started: true, before: true, changes: true, morning: false, minutes: 10 };
 
-const KEYS = { tasks: 'planner-v1', state: 'state', results: 'results', settings: 'settings', lang: 'lang', lastChange: 'lastChange', lastMessage: 'lastMessage', lastAdmin: 'lastAdmin', demo: 'demo' };
+const KEYS = { state: 'state', results: 'results', settings: 'settings', lang: 'lang', lastChange: 'lastChange', lastMessage: 'lastMessage', lastAdmin: 'lastAdmin', demo: 'demo' };
 
 async function read<T>(key: string, fallback: T): Promise<T> {
   try {
@@ -24,9 +24,13 @@ async function read<T>(key: string, fallback: T): Promise<T> {
 
 const write = (key: string, value: unknown) => AsyncStorage.setItem(key, JSON.stringify(value));
 
+const plans = planStorage(AsyncStorage);
+
 export const saved = {
-  tasks: async (): Promise<Task[]> => parseTasks(await AsyncStorage.getItem(KEYS.tasks)),
-  setTasks: (tasks: Task[]) => write(KEYS.tasks, tasks),
+  tasks: plans.tasks,
+  setTasks: plans.setTasks,
+  selectPlan: plans.select,
+  startDemoPlan: plans.startDemo,
   state: async () => {
     const snapshot = await read<unknown>(KEYS.state, null);
     return usableState(snapshot) ? snapshot : null;
@@ -48,9 +52,10 @@ export const saved = {
   demo: () => read<boolean>(KEYS.demo, false),
   setDemo: (value: boolean) => write(KEYS.demo, value),
   /** Hisobdan chiqish: til va eslatma sozlamalari qoladi. */
-  clear: async () => {
+  clear: async (erasePlan = false) => {
     await token.set(null);
-    await AsyncStorage.multiRemove([KEYS.tasks, KEYS.state, KEYS.results, KEYS.lastChange, KEYS.lastMessage, KEYS.lastAdmin, KEYS.demo]);
+    await AsyncStorage.multiRemove([KEYS.state, KEYS.results, KEYS.lastChange, KEYS.lastMessage, KEYS.lastAdmin, KEYS.demo]);
+    await plans.release(erasePlan);
   },
 };
 

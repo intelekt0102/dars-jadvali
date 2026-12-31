@@ -90,7 +90,9 @@ const uz = {
   accounts: 'Hisoblar', connected: 'Ulangan', connect: 'Ulash', disconnect: 'Uzish', language: 'Til', languageName: 'O‘zbekcha',
   logout: 'Hisobdan chiqish', deleteAccount: 'Hisobni o‘chirish',
   deleteText: 'Login-parolingiz, jadvalingiz va natijalaringiz serverimizdan butunlay o‘chiriladi. Universitet saytidagi hisobingiz o‘zgarmaydi.',
-  disconnectText: 'Shu saytning login-paroli va jadvali o‘chiriladi.', logoutText: 'Eslatmalar to‘xtaydi va telefondagi shaxsiy vazifalar o‘chadi.',
+  disconnectText: 'Shu saytning login-paroli va jadvali o‘chiriladi.', demoExitText: 'Namunadagi vazifalar o‘chadi.',
+  logoutText: 'Eslatmalar to‘xtaydi. Reja shu telefonda qoladi. Uni ham o‘chirish uchun “Rejani o‘chirib chiqish”ni tanlang.',
+  erasePlan: 'Rejani o‘chirib chiqish',
   yes: 'Ha', no: 'Yo‘q', ok: 'Tushunarli', unofficial: 'Norasmiy dastur, sinov versiyasi',
 
   payTitle: 'Birorta darsni o‘tkazib yubormang', free: 'Bepul',
@@ -199,7 +201,9 @@ const ru: typeof uz = {
   accounts: 'Аккаунты', connected: 'Подключено', connect: 'Подключить', disconnect: 'Отключить', language: 'Язык', languageName: 'Русский',
   logout: 'Выйти', deleteAccount: 'Удалить аккаунт',
   deleteText: 'Логин, пароль, расписание и результаты будут полностью удалены с нашего сервера. Ваш аккаунт на сайте университета не изменится.',
-  disconnectText: 'Логин, пароль и расписание этого сайта будут удалены.', logoutText: 'Напоминания прекратятся, а личные задачи на этом телефоне удалятся.',
+  disconnectText: 'Логин, пароль и расписание этого сайта будут удалены.', demoExitText: 'Задачи из демоверсии будут удалены.',
+  logoutText: 'Напоминания прекратятся. План останется на этом телефоне. Чтобы удалить его, выберите «Удалить план и выйти».',
+  erasePlan: 'Удалить план и выйти',
   yes: 'Да', no: 'Нет', ok: 'Понятно', unofficial: 'Неофициальное приложение, тестовая версия',
 
   payTitle: 'Не пропускайте ни одного занятия', free: 'Беспл.',

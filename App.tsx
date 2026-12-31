@@ -61,7 +61,7 @@ export default function App() {
   };
   const info = (text: string) => (Platform.OS === 'web' ? window.alert(text) : Alert.alert('', text, [{ text: t.ok }]));
 
-  const leave = useCallback(async (error: string | null) => {
+  const leave = useCallback(async (error: string | null, erasePlan = false) => {
     const ref = live.current;
     if (ref.closing) return;
     ref.closing = true;
@@ -70,7 +70,7 @@ export default function App() {
     ref.syncing = false;
     setRefreshing(false); setResultsBusy(false); setResultsError(null);
     try {
-      await writes.reset(saved.clear);
+      await writes.reset(() => saved.clear(erasePlan));
     } catch {
       ref.closing = false;
       Alert.alert(TEXTS[ref.lang].errors.other);
@@ -253,7 +253,17 @@ export default function App() {
       const answer = await api.login(site, username.trim(), password, lang, !!adding);
       if (session !== ref.session || ref.closing) return;
       const loginWrite = writes.reset(async () => {
-        if (!adding) await saved.clear();
+        if (!adding) {
+          await saved.clear();
+          await saved.selectPlan(site, username);
+          try {
+            setTasks(await saved.tasks());
+            setStorageError(false);
+          } catch {
+            setTasks([]);
+            setStorageError(true);
+          }
+        }
         ref.resultId++;
         setResults(null); setResultsBusy(false); setResultsError(null);
         await saved.clearResults();
@@ -284,7 +294,7 @@ export default function App() {
     if (ref.loggingIn || ref.closing || ref.signedIn) return;
     ref.loggingIn = true;
     try {
-      await writes.reset(async () => { await saved.clear(); await saved.setDemo(true); });
+      await writes.reset(async () => { await saved.clear(); await saved.startDemoPlan(); await saved.setDemo(true); });
       setLoginError(null); setDemo(true);
       setAllowed(await askPermission().catch(() => false));
       const next = demoState(Date.now(), lang);
@@ -324,6 +334,23 @@ export default function App() {
     setTasks(next);
     await reschedule(state).catch(() => info(lang === 'uz' ? 'Eslatma rejalashtirilmadi' : 'Не удалось настроить напоминание'));
   };
+  const logout = () => {
+    const session = live.current.session;
+    const finish = async (erase: boolean) => {
+      if (session !== live.current.session) return;
+      await api.logout().catch(() => {});
+      if (session === live.current.session) await leave(null, erase);
+    };
+    if (Platform.OS === 'web') {
+      if (window.confirm(t.logoutText)) void finish(window.confirm(t.erasePlan));
+      return;
+    }
+    Alert.alert(t.logout, t.logoutText, [
+      { text: t.no, style: 'cancel' },
+      { text: t.erasePlan, style: 'destructive', onPress: () => finish(true) },
+      { text: t.logout, onPress: () => finish(false) },
+    ]);
+  };
   const tabs: [Tab, string][] = [['today', t.tabToday], ['week', t.tabWeek], ['list', lang === 'uz' ? 'Reja' : 'План'], ['results', t.tabResults], ['settings', t.tabSettings]];
   const common = state && { t, lang, state, now, refreshing, onRefresh: () => sync(true) };
   const full = !state || adding;
@@ -352,7 +379,7 @@ export default function App() {
         ) : (
           <>
             <View style={{ flex: 1 }}>
-              {tab === 'today' && common ? <TodayScreen {...common} summary={<Summary {...{tasks, now, lang}} open={() => setTab('list')} />} offline={offline} demo={demo} onExitDemo={() => tasks.length ? confirm(t.demoExit, t.logoutText, () => leave(null)) : leave(null)} onRelogin={(site) => { setLoginError(null); setAdding(site); }} /> : null}
+              {tab === 'today' && common ? <TodayScreen {...common} summary={<Summary {...{tasks, now, lang}} open={() => setTab('list')} />} offline={offline} demo={demo} onExitDemo={() => tasks.length ? confirm(t.demoExit, t.demoExitText, () => leave(null)) : leave(null)} onRelogin={(site) => { setLoginError(null); setAdding(site); }} /> : null}
               {tab === 'list' ? <Planner {...{tasks, now, lang, state, allowed, storageError}} save={saveTasks} allow={allow} /> : null}
               {tab === 'week' && common ? <WeekScreen {...common} /> : null}
               {tab === 'results' ? <ResultsScreen t={t} lang={lang} state={state} now={now} results={results} busy={resultsBusy} error={resultsError} onRefresh={() => loadResults(true)} onPremium={() => setPremiumOpen(true)} /> : null}
@@ -384,10 +411,10 @@ export default function App() {
                     } catch (error) { info(t.errors[codeOf(error)] ?? t.errors.other); }
                   })}
                   onLang={toggleLang}
-                  onLogout={() => confirm(t.logout, t.logoutText, async () => { await api.logout().catch(() => {}); await leave(null); })}
+                  onLogout={logout}
                   onDelete={() => confirm(t.deleteAccount, t.deleteText, async () => {
                     // Serverda o'chmagan bo'lsa, «o'chirildi» deb ko'rsatilmaydi
-                    try { await api.removeAccount(); await leave(null); } catch (error) { info(t.errors[codeOf(error)] ?? t.errors.other); }
+                    try { await api.removeAccount(); await leave(null, true); } catch (error) { info(t.errors[codeOf(error)] ?? t.errors.other); }
                   })}
                 />
               ) : null}
