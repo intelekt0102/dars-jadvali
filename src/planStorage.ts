@@ -3,27 +3,102 @@ import type { Site } from './types';
 
 type Storage = {
   getItem(key: string): Promise<string | null>;
+  getAllKeys(): Promise<readonly string[]>;
   setItem(key: string, value: string): Promise<void>;
   removeItem(key: string): Promise<void>;
 };
 const active = 'planner-active';
 const legacy = 'planner-v1';
 const demo = 'planner-demo';
+const v2 = 'planner-v2:';
+const directory = 'planner-owners';
+type Owner = Partial<Record<Site, string>>;
+const normalize = (login: string) => {
+  const name = login.trim().toLowerCase();
+  if (!name) throw new Error('Missing planner owner');
+  return name;
+};
+function oldOwner(key: string): Owner | null {
+  if (!key.startsWith(v2)) return null;
+  try {
+    const pair = JSON.parse(key.slice(v2.length));
+    if (Array.isArray(pair) && pair.length === 2 && ['uz','ru'].includes(pair[0]) && typeof pair[1] === 'string')
+      return { [pair[0]]: normalize(pair[1]) };
+  } catch { /* malformed pointer */ }
+  return null;
+}
 
-// Only a successful primary login selects a plan. Linking another site
-// does not change the owner. Never assign unlabelled v1 data to a new login.
+// The index is append-only. Removing a login must never recycle a plan ID.
+const id = (index: number) => 'planner-v3:' + index;
 export function planStorage(db: Storage) {
+  async function owners(): Promise<Owner[]> {
+    const rows = JSON.parse((await db.getItem(directory)) ?? '[]');
+    if (!Array.isArray(rows) || !rows.every(row => row && typeof row === 'object' &&
+      !Array.isArray(row) && Object.entries(row).every(([s,n]) =>
+        (s === 'uz' || s === 'ru') && typeof n === 'string' && normalize(n) === n)))
+      throw new Error('Invalid planner directory');
+    return rows;
+  }
   async function current() {
     const key = await db.getItem(active);
-    if (key === demo || key?.startsWith('planner-v2:')) return key;
-    if (key !== null) throw new Error('Invalid planner owner');
-    return legacy;
+    if (key === null) return legacy;
+    if (key === demo || oldOwner(key)) return key;
+    if (/^planner-v3:(0|[1-9]\d*)$/.test(key) && (await owners())[Number(key.split(':')[1])]) return key;
+    throw new Error('Invalid planner owner');
+  }
+  // Copy before switching pointers so interrupted upgrades keep the source.
+  async function create(rows: Owner[], owner: Owner, sources: string[] = []) {
+    const key = id(rows.length);
+    const values = await Promise.all(sources.map(k => db.getItem(k)));
+    let value = values[0] ?? null;
+    if (values.length > 1) {
+      // Older builds could save separate plans under case variants of one login.
+      const merged = new Map<string, Task>();
+      for (const raw of values) for (const task of parseTasks(raw)) {
+        let name = task.id;
+        while (merged.has(name)) {
+          if (JSON.stringify(merged.get(name)) === JSON.stringify({ ...task, id: name })) break;
+          name += '-copy';
+        }
+        merged.set(name, { ...task, id: name });
+      }
+      value = JSON.stringify([...merged.values()]);
+    }
+    if (value === null) await db.removeItem(key);
+    else await db.setItem(key, value);
+    rows.push(owner);
+    await db.setItem(directory, JSON.stringify(rows));
+    await db.setItem(active, key);
+    for (const source of sources) await db.removeItem(source);
+  }
+  async function change(site: Site, login?: string) {
+    const key = await current();
+    if (key === demo || key === legacy) return;
+    const rows = await owners();
+    const old = oldOwner(key);
+    const owner = old ?? rows[Number(key.split(':')[1])];
+    if (login === undefined) delete owner[site];
+    else {
+      const name = normalize(login);
+      // The server may move the login from a different account.
+      for (const row of rows) if (row[site] === name) delete row[site];
+      owner[site] = name;
+    }
+    if (old) await create(rows, owner, [key]);
+    else await db.setItem(directory, JSON.stringify(rows));
   }
   return {
     async select(site: Site, login: string) {
-      if (!login.trim()) throw new Error('Missing planner owner');
-      await db.setItem(active, 'planner-v2:' + JSON.stringify([site, login.trim()]));
+      const name = normalize(login);
+      const rows = await owners();
+      const index = rows.findIndex(row => row[site] === name);
+      if (index >= 0) return db.setItem(active, id(index));
+      // Only migrate a labelled plan matching this authenticated login.
+      const sources = (await db.getAllKeys()).filter(k => oldOwner(k)?.[site] === name);
+      await create(rows, { [site]: name }, sources);
     },
+    link: (site: Site, login: string) => change(site, login),
+    unlink: (site: Site) => change(site),
     async startDemo() {
       await db.removeItem(demo);
       await db.setItem(active, demo);
@@ -31,9 +106,20 @@ export function planStorage(db: Storage) {
     async tasks() { return parseTasks(await db.getItem(await current())); },
     async setTasks(tasks: Task[]) { await db.setItem(await current(), JSON.stringify(tasks)); },
     async release(erase = false) {
-      const key = await current();
-      if (erase || key === demo) await db.removeItem(key);
-      await db.removeItem(active);
+      // Never delete data via an invalid pointer. Reads still report corruption.
+      const key = await current().catch(() => null);
+      try {
+        if (key && (erase || key === demo)) {
+          await db.removeItem(key);
+          if (key.startsWith('planner-v3:')) {
+            const rows = await owners();
+            rows[Number(key.split(':')[1])] = {};
+            await db.setItem(directory, JSON.stringify(rows));
+          }
+        }
+      } finally {
+        await db.removeItem(active);
+      }
     },
   };
 }

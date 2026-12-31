@@ -30,6 +30,8 @@ export const saved = {
   tasks: plans.tasks,
   setTasks: plans.setTasks,
   selectPlan: plans.select,
+  linkPlan: plans.link,
+  unlinkPlan: plans.unlink,
   startDemoPlan: plans.startDemo,
   state: async () => {
     const snapshot = await read<unknown>(KEYS.state, null);

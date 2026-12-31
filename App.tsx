@@ -263,6 +263,8 @@ export default function App() {
             setTasks([]);
             setStorageError(true);
           }
+        } else {
+          await saved.linkPlan(site, username);
         }
         ref.resultId++;
         setResults(null); setResultsBusy(false); setResultsError(null);
@@ -400,6 +402,7 @@ export default function App() {
                       const next = await api.removeSite(site);
                       if (session !== ref.session || ref.closing) return;
                       await writes.reset(async () => {
+                        await saved.unlinkPlan(site);
                         if (site === 'uz') {
                           ref.resultId++;
                           setResults(null); setResultsBusy(false); setResultsError(null);
