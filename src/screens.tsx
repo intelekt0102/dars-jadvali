@@ -6,6 +6,7 @@ import {
 } from './logic';
 import type { Texts } from './texts';
 import type { ChatMessage, Lang, Lesson, Results, Settings, Site, State } from './types';
+import { hasWidget } from './widget';
 import { Button, C, Icon, NightScene, Segments, styles, subjectColors, subjectIcon, T } from './ui';
 
 const PAD = 20;
