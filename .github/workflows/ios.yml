@@ -20,6 +20,7 @@ jobs:
     env:
       EXPO_PUBLIC_API_URL: ${{ vars.API_URL }}
       MAESTRO_CLI_NO_ANALYTICS: '1'
+      MAESTRO_DRIVER_STARTUP_TIMEOUT: '400000'
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-node@v4
@@ -47,16 +48,23 @@ jobs:
           echo "APP=$PWD/$APP" >> "$GITHUB_ENV"
           plutil -p "$APP/Info.plist" | grep -E "CFBundleShortVersion|CFBundleVersion|MinimumOS|UIBackgroundModes|ITSApp|UsageDescription"
           ls "$APP" | grep -i privacy || true
-          for X in "$APP"/PlugIns/*.appex; do echo "Vidjet: $(basename "$X")"; plutil -p "$X/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersion|MinimumOS|widgetkit"; done
+          for X in "$APP"/PlugIns/*.appex; do echo "::notice::Vidjet yig'ildi: $(basename "$X") $(plutil -extract CFBundleIdentifier raw "$X/Info.plist")"; plutil -p "$X/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersion|MinimumOS|widgetkit"; done
           ls -d "$APP"/PlugIns/*.appex > /dev/null
       - name: Ishga tushirish va ekranlar
         run: |
           UDID=$(xcrun simctl list devices available -j | python3 -c "import json,sys; d=json.load(sys.stdin)['devices']; print([x['udid'] for k in sorted(d) for x in d[k] if x['name'].startswith('iPhone')][-1])")
           xcrun simctl boot "$UDID"; xcrun simctl bootstatus "$UDID" -b
           xcrun simctl install "$UDID" "$APP"
+          # Avval vositasiz: ilova ochilib, yopilib qolmaydimi
+          xcrun simctl launch "$UDID" uz.kazanschedule.app; sleep 25
+          xcrun simctl spawn "$UDID" launchctl list | grep -q 'UIKitApplication:uz.kazanschedule' && echo "::notice::Ilova ochildi va ishlayapti" \
+            || { echo "::error::Ilova yopilib qoldi"; cat ~/Library/Logs/DiagnosticReports/KazanSchedule*.ips 2>/dev/null | head -c 6000; }
           curl -Ls "https://get.maestro.mobile.dev" | bash
           mkdir -p shots && cd shots
-          "$HOME/.maestro/bin/maestro" --device "$UDID" test ../.maestro/iphone.yaml || FAILED=1
+          run() { "$HOME/.maestro/bin/maestro" --device "$UDID" test ../.maestro/iphone.yaml 2>&1 | tee sinov.log; return ${PIPESTATUS[0]}; }
+          # Maestro ba'zan GitHub mashinasida ishga tusha olmaydi: bu ilova xatosi emas, bir marta qaytariladi
+          run || { grep -q "driver did not start\|DriverTimeout\|XCTestDriver" sinov.log && { echo "::notice::Maestro qayta ishga tushirildi"; run; }; } || FAILED=1
+          grep -E "FAILED|Assertion" sinov.log | head -5 | sed 's/^/::error::/' || true
           if [ -n "$FAILED" ]; then
             xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'process == "KazanSchedule" AND (category == "javascript" OR subsystem == "com.facebook.react.log")' | cut -c1-300 | tail -25
             "$HOME/.maestro/bin/maestro" --device "$UDID" hierarchy 2>/dev/null | grep -E '"(accessibilityText|text|title)" : "[^"]+"' | sort -u | cut -c1-160 | head -60
@@ -70,10 +78,12 @@ jobs:
         run: |
           UDID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([x['udid'] for v in json.load(sys.stdin)['devices'].values() for x in v][0])")
           cd shots
-          "$HOME/.maestro/bin/maestro" --device "$UDID" test ../.maestro/widget.yaml || FAILED=1
+          "$HOME/.maestro/bin/maestro" --device "$UDID" test ../.maestro/widget.yaml 2>&1 | tee vidjet.log; [ "${PIPESTATUS[0]}" = 0 ] || FAILED=1
+          echo "::notice::Vidjet sinovi: $(grep -E 'COMPLETED|FAILED|WARNED' vidjet.log | tr '\n' ';' | cut -c1-1500)"
           find "$HOME/.maestro/tests" . -name '*.png' -not -path './[a-z]*.png' -exec cp {} . \; 2>/dev/null || true
           xcrun simctl io "$UDID" screenshot vidjet-oxirgi.png
-          "$HOME/.maestro/bin/maestro" --device "$UDID" hierarchy 2>/dev/null | grep -E '"(accessibilityText|text|title)" : "[^"]+"' | sort -u | cut -c1-200 | head -60
+          "$HOME/.maestro/bin/maestro" --device "$UDID" hierarchy 2>/dev/null | grep -E '"(accessibilityText|text|title)" : "[^"]+"' | sort -u | cut -c1-200 | head -60 > ekran.txt; cat ekran.txt
+          echo "::notice::Ekrandagi matnlar: $(sed 's/^ *//; s/accessibilityText//; s/"//g' ekran.txt | tr '\n' ';' | cut -c1-2500)"
           xcrun simctl spawn "$UDID" log show --last 8m --style compact --predicate 'process CONTAINS "Widget" AND messageType == error' | cut -c1-260 | tail -25
           exit ${FAILED:-0}
       - uses: actions/upload-artifact@v4
