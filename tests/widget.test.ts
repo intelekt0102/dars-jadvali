@@ -78,3 +78,14 @@ test('Bitta sayt eskirgan daqiqada faqat uning darslari yashiriladi', () => {
   mixed.sites.pop();
   assert.equal(widgetFrames(mixed, now, TEXTS.ru)[0].note, TEXTS.ru.widgetStale);
 });
+
+test('Qisman eskirgan jadval dars yo‘q deb ko‘rsatilmaydi', () => {
+  const mixed = state();
+  mixed.sites[0].updated = null;
+  const tomorrow = at('2027-01-12T10:00');
+  const frame = widgetFrames(mixed, tomorrow, TEXTS.uz)[0];
+  assert.ok(frame.rows.length);
+  assert.equal(frame.side, 'UZ yangilanmagan');
+  mixed.days = mixed.days.slice(0, 2);
+  assert.equal(widgetFrames(mixed, tomorrow, TEXTS.ru)[0].note, 'UZ не обновлён');
+});
