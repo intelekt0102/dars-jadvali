@@ -22,8 +22,8 @@ jobs:
       MAESTRO_CLI_NO_ANALYTICS: '1'
       MAESTRO_DRIVER_STARTUP_TIMEOUT: '400000'
     steps:
-      - uses: actions/checkout@v4
-      - uses: actions/setup-node@v4
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
         with:
           node-version: 22
           cache: npm
@@ -80,6 +80,8 @@ jobs:
           cd shots
           "$HOME/.maestro/bin/maestro" --device "$UDID" test ../.maestro/widget.yaml 2>&1 | tee vidjet.log; [ "${PIPESTATUS[0]}" = 0 ] || FAILED=1
           echo "::notice::Vidjet sinovi: $(grep -E 'COMPLETED|FAILED|WARNED' vidjet.log | tr '\n' ';' | cut -c1-1500)"
+          F=$(ls -t $(find "$HOME/.maestro/tests" -name 'commands-*.json') 2>/dev/null | head -1)
+          [ -n "$FAILED" ] && [ -n "$F" ] && echo "::notice::To'xtagan ekran: $(grep -oE '"(accessibilityText|text)" *: *"[^"]+"' "$F" | sed -E 's/.*: *"//; s/"$//' | sort -u | tr '\n' ';' | cut -c1-2500)"
           find "$HOME/.maestro/tests" . -name '*.png' -not -path './[a-z]*.png' -exec cp {} . \; 2>/dev/null || true
           xcrun simctl io "$UDID" screenshot vidjet-oxirgi.png
           "$HOME/.maestro/bin/maestro" --device "$UDID" hierarchy 2>/dev/null | grep -E '"(accessibilityText|text|title)" : "[^"]+"' | sort -u | cut -c1-200 | head -60 > ekran.txt; cat ekran.txt
