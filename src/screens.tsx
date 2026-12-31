@@ -86,7 +86,7 @@ export function LoginScreen({ t, adding, relogin, busy, error, onLogin, onDemo, 
         <T w={600} s={14} style={{ marginTop: 18, marginBottom: 7 }}>{site === 'uz' ? t.email : t.login}</T>
         <TextInput
           accessibilityLabel={site === 'uz' ? t.email : t.login}
-          value={username} onChangeText={setUsername} placeholder={site === 'uz' ? 'ism@mail.com' : t.loginHint} placeholderTextColor="#66727F"
+          value={username} onChangeText={setUsername} placeholder={site === 'uz' ? 'email@gmail.com' : t.loginHint} placeholderTextColor="#66727F"
           autoCapitalize="none" autoCorrect={false} autoComplete="username" keyboardType={site === 'uz' ? 'email-address' : 'default'} style={input}
         />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
