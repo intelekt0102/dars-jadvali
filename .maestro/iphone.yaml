@@ -18,5 +18,7 @@ appId: uz.kazanschedule.app
 - takeScreenshot: 5-natijalar
 - tapOn: "Sozlamalar"
 - takeScreenshot: 6-sozlamalar
-- tapOn: ".*Premium.*"
+- tapOn: "Premium.*Bepul sinov.*"
+- waitForAnimationToEnd: { timeout: 3000 }
+- assertNotVisible: "Hisoblar"
 - takeScreenshot: 7-premium
