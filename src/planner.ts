@@ -28,3 +28,23 @@ export function alerts(tasks: Task[], now: number, lang: Lang) {
       body: x.title + ' · ' + x.date.split('-').reverse().join('.') + ' ' + x.time}] : [];
   }).sort((a,b) => a.at-b.at);
 }
+
+// Reject unexpected storage formats without overwriting a recoverable copy.
+export function parseTasks(raw: string | null): Task[] {
+  if (raw === null) return [];
+  const items: unknown = JSON.parse(raw);
+  const ids = new Set<string>();
+  if (!Array.isArray(items)) throw new Error('Invalid planner data');
+  for (const item of items) {
+    if (!item || typeof item !== 'object' ||
+        typeof item.id !== 'string' || !item.id || ids.has(item.id) ||
+        typeof item.title !== 'string' || !item.title.trim() ||
+        typeof item.subject !== 'string' || !['work', 'test', 'exam'].includes(item.kind) ||
+        typeof item.done !== 'boolean' || ![null, 60, 1440].includes(item.lead) ||
+        typeof item.date !== 'string' || typeof item.time !== 'string' || !Number.isFinite(due(item))) {
+      throw new Error('Invalid planner entry');
+    }
+    ids.add(item.id);
+  }
+  return items;
+}

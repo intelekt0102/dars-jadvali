@@ -1,6 +1,6 @@
 # Kazan Schedule (Android, keyin iPhone)
 
-Qozon Islom universiteti talabalari uchun **norasmiy** jadval dasturi. Sinov versiyasi 0.5.0.
+Qozon Islom universiteti talabalari uchun **norasmiy** jadval dasturi. Sinov versiyasi 0.5.1.
 
 ## Sinov versiyasi
 

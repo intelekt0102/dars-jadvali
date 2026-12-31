@@ -1,4 +1,5 @@
-import type { Task } from './planner';
+import { usableState } from './snapshot';
+import { parseTasks, type Task } from './planner';
 // Telefonda saqlash (token — himoyalangan xotirada) va server bilan aloqa.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
@@ -24,12 +25,16 @@ async function read<T>(key: string, fallback: T): Promise<T> {
 const write = (key: string, value: unknown) => AsyncStorage.setItem(key, JSON.stringify(value));
 
 export const saved = {
-  tasks: async (): Promise<Task[]> => JSON.parse((await AsyncStorage.getItem(KEYS.tasks)) ?? "[]"),
+  tasks: async (): Promise<Task[]> => parseTasks(await AsyncStorage.getItem(KEYS.tasks)),
   setTasks: (tasks: Task[]) => write(KEYS.tasks, tasks),
-  state: () => read<State | null>(KEYS.state, null),
+  state: async () => {
+    const snapshot = await read<unknown>(KEYS.state, null);
+    return usableState(snapshot) ? snapshot : null;
+  },
   setState: (value: State) => write(KEYS.state, value),
   results: () => read<Results | null>(KEYS.results, null),
   setResults: (value: Results) => write(KEYS.results, value),
+  clearResults: () => AsyncStorage.removeItem(KEYS.results),
   settings: async () => ({ ...DEFAULT_SETTINGS, ...(await read<Partial<Settings>>(KEYS.settings, {})) }),
   setSettings: (value: Settings) => write(KEYS.settings, value),
   lang: () => read<Lang>(KEYS.lang, 'uz'),
@@ -74,10 +79,11 @@ export class ApiError extends Error {
   }
 }
 
-async function call<T>(method: string, path: string, body?: unknown, seconds = 90): Promise<T> {
+async function call<T>(method: string, path: string, body?: unknown, seconds = 90, authenticated = true): Promise<T> {
   if (!SERVER) throw new ApiError('no_server');
 
-  const key = await token.get();
+  const key = authenticated ? await token.get() : null;
+  if (authenticated && !key) throw new ApiError('offline');
   const abort = new AbortController();
   const timer = setTimeout(() => abort.abort(), seconds * 1000);
 
@@ -94,6 +100,10 @@ async function call<T>(method: string, path: string, body?: unknown, seconds = 9
     const data = await response.json();
 
     if (!response.ok) throw new ApiError(data?.error ?? 'other');
+    if (path === '/app/login' && (!usableState(data?.state) || typeof data?.token !== 'string' || !data.token))
+      throw new ApiError('server');
+    if ((path.startsWith('/app/state?') || path.startsWith('/app/site/')) && !usableState(data))
+      throw new ApiError('server');
     return data as T;
   } catch (error) {
     if (error instanceof ApiError) throw error;
@@ -104,8 +114,8 @@ async function call<T>(method: string, path: string, body?: unknown, seconds = 9
 }
 
 export const api = {
-  login: (site: Site, username: string, password: string, lang: Lang) =>
-    call<{ token: string; state: State }>('POST', '/app/login', { site, username, password, lang }),
+  login: (site: Site, username: string, password: string, lang: Lang, connect: boolean) =>
+    call<{ token: string; state: State }>('POST', '/app/login', { site, username, password, lang }, 90, connect),
   state: (refresh: boolean, lang: Lang, seconds?: number) =>
     call<State>('GET', `/app/state?lang=${lang}${refresh ? '&refresh=1' : ''}`, undefined, seconds),
   results: (refresh: boolean) => call<Results>('GET', `/app/results${refresh ? '?refresh=1' : ''}`),

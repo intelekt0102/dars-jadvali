@@ -9,6 +9,7 @@ import React, { useCallback, useEffect, useRef, useState } from 'react';
 import { Alert, AppState, BackHandler, Linking, Platform, Pressable, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
+import { writes } from './src/session';
 import { AdminCodeScreen, AdminScreen } from './src/admin';
 import { Planner, Summary } from './src/PlannerScreen';
 import type { Task } from './src/planner';
@@ -49,7 +50,7 @@ export default function App() {
   const [now, setNow] = useState(Date.now());
 
   const t = TEXTS[lang];
-  const live = useRef({ demo, lang, signedIn: false, syncing: false, last: 0, session: 0 });
+  const live = useRef({ demo, lang, signedIn: false, syncing: false, last: 0, closing: false, loggingIn: false, resultId: 0, get session() { return writes.current; } });
   live.current.demo = demo;
   live.current.lang = lang;
   live.current.signedIn = !!state;
@@ -61,28 +62,41 @@ export default function App() {
   const info = (text: string) => (Platform.OS === 'web' ? window.alert(text) : Alert.alert('', text, [{ text: t.ok }]));
 
   const leave = useCallback(async (error: string | null) => {
-    live.current.session += 1;
-    await saved.clear();
+    const ref = live.current;
+    if (ref.closing) return;
+    ref.closing = true;
+    ref.last = 0;
+    ref.resultId++;
+    ref.syncing = false;
+    setRefreshing(false); setResultsBusy(false); setResultsError(null);
+    try {
+      await writes.reset(saved.clear);
+    } catch {
+      ref.closing = false;
+      Alert.alert(TEXTS[ref.lang].errors.other);
+      return;
+    }
     await reschedule(null).catch(() => {});
     await stopBackground();
     setState(null); setResults(null); setDemo(false); setAdding(null); setPremiumOpen(false); setSupportOpen(false); setAdmin(null); setTab('today'); setOffline(false);
     setTasks([]); setStorageError(false);
     setLoginError(error);
+    ref.closing = false;
   }, []);
 
-  const accept = useCallback(async (next: State) => {
+  const accept = useCallback((next: State) => writes.run(async () => {
     setState(next);
     await saved.setState(next);
     await handleChanges(next, false);
     await handleMessages(next, false);
     await handleAdmin(next, false);
-    await reschedule(next);
-  }, []);
+    await reschedule(next).catch(() => {});
+  }), []);
 
   /** Ochilganda, dasturga qaytilganda va pastga tortilganda: saytni qayta tekshiradi. */
   const sync = useCallback(async (force: boolean) => {
     const ref = live.current;
-    if (ref.syncing || !ref.signedIn) return;
+    if (ref.syncing || ref.closing || ref.loggingIn || !ref.signedIn) return;
     if (!force && Date.now() - ref.last < 60_000) return;
 
     if (ref.demo) {
@@ -113,28 +127,31 @@ export default function App() {
       if (codeOf(error) === 'signed_out') await leave('signed_out');
       else setOffline(codeOf(error) === 'offline');
     } finally {
-      ref.syncing = false;
-      setRefreshing(false);
+      if (ref.session === session) { ref.syncing = false; setRefreshing(false); }
     }
   }, [accept, leave]);
 
   const loadResults = useCallback(async (force: boolean) => {
     if (live.current.demo) { setResults(demoResults(Date.now())); return; }
 
+    if (live.current.closing) return;
     const session = live.current.session;
+    const id = ++live.current.resultId;
     setResultsBusy(true); setResultsError(null);
 
     try {
       const next = await api.results(force);
-      if (session !== live.current.session) return;
-      setResults(next);
-      await saved.setResults(next);
+      await writes.run(async () => {
+        if (id !== live.current.resultId) return;
+        setResults(next);
+        await saved.setResults(next);
+      }, session);
     } catch (error) {
-      if (session !== live.current.session) return;
+      if (session !== live.current.session || id !== live.current.resultId) return;
       if (codeOf(error) === 'signed_out') await leave('signed_out');
       else setResultsError(codeOf(error));
     } finally {
-      setResultsBusy(false);
+      if (id === live.current.resultId) setResultsBusy(false);
     }
   }, [leave]);
 
@@ -149,7 +166,7 @@ export default function App() {
       }
       setLangState(language); setSettings(options); setDemo(isDemo);
       if (isDemo) setState(demoState(Date.now(), language));
-      else if (key && old) { setState(old); setResults(oldResults); }
+      else if (key && old) { setState(old); if (old.sites.some(s => s.site === 'uz')) setResults(oldResults); }
       setAllowed(await hasPermission());
       setReady(true);
     })().catch(() => setReady(true));
@@ -164,7 +181,7 @@ export default function App() {
   }, [ready, signedIn, sync]);
 
   useEffect(() => {
-    whenPulled((next) => { if (live.current.signedIn && !live.current.demo) setState(next); });
+    whenPulled((next) => { if (live.current.signedIn && !live.current.demo && !live.current.closing) setState(next); });
     const stop = watchPushToken();
     return () => { whenPulled(null); stop(); };
   }, []);
@@ -189,6 +206,7 @@ export default function App() {
 
   useEffect(() => {
     const handler = BackHandler.addEventListener('hardwareBackPress', () => {
+      if (live.current.loggingIn || live.current.closing) return true;
       if (admin === 'panel') return false;      // panel ichida o'zi orqaga qaytadi
       if (admin) setAdmin(null);
       else if (premiumOpen) setPremiumOpen(false);
@@ -208,7 +226,8 @@ export default function App() {
       const { messages } = await request;
       if (session === live.current.session) {
         const last = Math.max(0, ...messages.map((message) => message.id));
-        if (last) await saved.setLastMessage(last);
+        if (last) await writes.run(() => saved.setLastMessage(last), session);
+        if (live.current.session !== session) return [];
         setState((old) => (old?.messages?.unread ? { ...old, messages: { unread: 0, last } } : old));
       }
       return messages;
@@ -221,35 +240,57 @@ export default function App() {
   const sendChat = useCallback((text: string) => chat(api.sendMessage(text)), [chat]);
 
   const login = async (site: Site, username: string, password: string) => {
-    if (busy) return;
+    if (busy || live.current.loggingIn || live.current.closing) return;
     if (!username.trim() || !password) { setLoginError('empty'); return; }
+    const ref = live.current;
+    const session = ref.session;
+    ref.loggingIn = true;
     setBusy(true); setLoginError(null);
 
     try {
-      const answer = await api.login(site, username.trim(), password, lang);
-      await token.set(answer.token);
-      await saved.setDemo(false);
+      // A login from the initial screen must not attach to an orphaned session.
+      const answer = await api.login(site, username.trim(), password, lang, !!adding);
+      if (session !== ref.session || ref.closing) return;
+      const loginWrite = writes.reset(async () => {
+        if (!adding) await saved.clear();
+        ref.resultId++;
+        setResults(null); setResultsBusy(false); setResultsError(null);
+        await saved.clearResults();
+        await token.set(answer.token);
+        await saved.setDemo(false);
+      });
+      const loggedIn = ref.session;
+      await loginWrite;
+      if (loggedIn !== ref.session || ref.closing) return;
+      ref.syncing = false; setRefreshing(false);
       live.current.last = Date.now();
       setDemo(false);
-      setAllowed(await askPermission());
+      setAllowed(await askPermission().catch(() => false));
+      if (loggedIn !== ref.session || ref.closing) return;
       await accept(answer.state);
       setAdding(null);
-      startPush();   // ikkinchi sayt ulansa ham kirish kaliti yangilanadi
+      if (adding) startPush();   // ikkinchi sayt ulansa ham kirish kaliti yangilanadi
     } catch (error) {
       if (codeOf(error) === 'signed_out') await leave('signed_out');
       else setLoginError(codeOf(error));
     } finally {
-      setBusy(false);
+      ref.loggingIn = false; setBusy(false);
     }
   };
 
   const startDemo = async () => {
-    await saved.setDemo(true);
-    setLoginError(null); setDemo(true);
-    setAllowed(await askPermission());
-    const next = demoState(Date.now(), lang);
-    setState(next);
-    await reschedule(next).catch(() => {});
+    const ref = live.current;
+    if (ref.loggingIn || ref.closing || ref.signedIn) return;
+    ref.loggingIn = true;
+    try {
+      await writes.reset(async () => { await saved.clear(); await saved.setDemo(true); });
+      setLoginError(null); setDemo(true);
+      setAllowed(await askPermission().catch(() => false));
+      const next = demoState(Date.now(), lang);
+      setState(next);
+      await reschedule(next).catch(() => {});
+    } catch { setLoginError('other'); }
+    finally { ref.loggingIn = false; }
   };
 
   const toggleLang = async () => {
@@ -276,7 +317,8 @@ export default function App() {
 
   const saveTasks = async (next: Task[]) => {
     const session = live.current.session;
-    await saved.setTasks(next);
+    if (live.current.closing) return;
+    await writes.run(() => saved.setTasks(next), session);
     if (session !== live.current.session) return;
     setTasks(next);
     await reschedule(state).catch(() => info(lang === 'uz' ? 'Eslatma rejalashtirilmadi' : 'Не удалось настроить напоминание'));
@@ -291,7 +333,7 @@ export default function App() {
       <SafeAreaView style={{ flex: 1, backgroundColor: premiumOpen ? C.deep : full ? '#FFFFFF' : C.ground }} edges={['top', 'left', 'right']}>
         {full ? (
           <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
-            <LoginScreen key={adding ?? 'first'} t={t} adding={adding} relogin={!!state?.sites.some((site) => site.site === adding)} busy={busy} error={loginError} onLogin={login} onDemo={startDemo} onBack={() => { setAdding(null); setLoginError(null); }} onLang={toggleLang} />
+            <LoginScreen key={adding ?? 'first'} t={t} adding={adding} relogin={!!state?.sites.some((site) => site.site === adding)} busy={busy} error={loginError} onLogin={login} onDemo={startDemo} onBack={() => { if (live.current.loggingIn) return; setAdding(null); setLoginError(null); }} onLang={toggleLang} />
           </SafeAreaView>
         ) : premiumOpen ? (
           <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
@@ -324,7 +366,21 @@ export default function App() {
                   onAdminCode={() => setAdmin(state.admin ? 'panel' : 'code')}
                   onConnect={(site) => { setLoginError(null); setAdding(site); }}
                   onDisconnect={(site) => confirm(t.disconnect, t.disconnectText, async () => {
-                    try { await accept(await api.removeSite(site)); if (site === 'uz') setResults(null); } catch (error) { info(t.errors[codeOf(error)] ?? t.errors.other); }
+                    const ref = live.current;
+                    const session = ref.session;
+                    try {
+                      const next = await api.removeSite(site);
+                      if (session !== ref.session || ref.closing) return;
+                      await writes.reset(async () => {
+                        if (site === 'uz') {
+                          ref.resultId++;
+                          setResults(null); setResultsBusy(false); setResultsError(null);
+                          await saved.clearResults();
+                        }
+                      });
+                      ref.syncing = false; setRefreshing(false);
+                      if (!ref.closing) await accept(next);
+                    } catch (error) { info(t.errors[codeOf(error)] ?? t.errors.other); }
                   })}
                   onLang={toggleLang}
                   onLogout={() => confirm(t.logout, t.logoutText, async () => { await api.logout().catch(() => {}); await leave(null); })}
