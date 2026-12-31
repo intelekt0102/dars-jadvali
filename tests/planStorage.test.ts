@@ -1,7 +1,7 @@
 import { TEXTS } from '../src/texts';
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { planStorage } from '../src/planStorage';
+import { planStorage, sessionPlans } from '../src/planStorage';
 import type { Task } from '../src/planner';
 import { SessionWrites } from '../src/session';
 
@@ -40,7 +40,7 @@ test('Restart, signed_out and re-login preserve only the matching site and login
 test('Demo is disposable and legacy records are not assigned to a new login', async () => {
   const { db, plans } = device();
   await db.setItem('planner-v1',JSON.stringify([task]));
-  assert.deepEqual(await plans.tasks(), [task]);
+  await assert.rejects(plans.tasks());
   await plans.release();
   await plans.startDemo();
   assert.deepEqual(await plans.tasks(), []);
@@ -133,4 +133,105 @@ test('Case variants migrate without losing colliding tasks or restoring erased o
     assert.deepEqual(await plans.tasks(), []);
     await plans.release();
   }
+});
+
+test('Missing owner never exposes or overwrites legacy data', async () => {
+  const { db, plans } = device();
+  await db.setItem('planner-v1', JSON.stringify([task]));
+  await db.setItem('planner-owners', '{broken');
+  await assert.rejects(plans.select('uz', 'one'));
+  await assert.rejects(plans.tasks());
+  await assert.rejects(plans.setTasks([]));
+  await plans.release(true);
+  assert.equal(await db.getItem('planner-v1'), JSON.stringify([task]));
+});
+
+test('Broken directory does not interrupt login or allow legacy access after restart', async () => {
+  const { db } = device();
+  await db.setItem('planner-v1', JSON.stringify([task]));
+  await db.setItem('planner-owners', '{');
+  const session = sessionPlans(db);
+  const writes = new SessionWrites();
+  await writes.reset(async () => {
+    assert.equal(await session.select('uz','one'), null);
+    await db.setItem('token', 'new-session');
+  });
+  assert.equal(await db.getItem('token'), 'new-session');
+  assert.equal(await session.demo(), false);
+  const restarted = sessionPlans(db);
+  await assert.rejects(restarted.tasks());
+  await assert.rejects(restarted.setTasks([]));
+  await restarted.release(true);
+  assert.equal(await db.getItem('planner-v1'), JSON.stringify([task]));
+  await db.removeItem('planner-owners');
+  assert.deepEqual(await session.select('uz','two'), []);
+});
+
+test('A corrupt pointer does not interrupt either site transition or logout', async () => {
+  const { db } = device();
+  const session = sessionPlans(db);
+  for (const link of [true, false]) {
+    await session.select('uz','one');
+    await db.setItem('planner-active','wrong');
+    const ok = link ? await session.link('ru','student') : await session.unlink('ru');
+    assert.equal(ok,false);
+    await assert.rejects(session.tasks());
+    await session.release(false);
+    assert.equal(await db.getItem('planner-active'),null);
+  }
+});
+
+test('Failed pointer removal blocks stale reads in demo and real sessions, even on restart', async () => {
+  const { db } = device();
+  const session = sessionPlans(db);
+  await session.select('uz','one');
+  await session.setTasks([task]);
+  const remove = db.removeItem;
+  db.removeItem = async key => {
+    if (key === 'planner-active') throw new Error('read only');
+    await remove(key);
+  };
+  assert.equal(await session.release(false), false);
+  for (const demo of [true,false]) {
+    assert.equal(await (demo ? session.startDemo() : session.select('uz','two')), null);
+    const restored = sessionPlans(db);
+    assert.equal(await restored.demo(), demo);
+    await assert.rejects(restored.tasks());
+    await assert.rejects(restored.setTasks([]));
+    assert.equal(await restored.release(true), false);
+  }
+  db.removeItem = remove;
+  assert.deepEqual(await session.select('uz','one'), [task]);
+});
+
+test('Failed plan erase reports failure without blocking logout', async () => {
+  const { db } = device();
+  const session = sessionPlans(db);
+  await session.select('uz','one');
+  const remove = db.removeItem;
+  db.removeItem = async key => {
+    if (key.startsWith('planner-v3:')) throw new Error('unavailable');
+    await remove(key);
+  };
+  assert.equal(await session.release(true),false);
+  assert.equal(await db.getItem('planner-active'),null);
+});
+
+test('A failed owner update also blocks background writes through a valid pointer', async () => {
+  const { db } = device();
+  const session = sessionPlans(db);
+  assert.deepEqual(await session.select('uz','one'), []);
+  await session.setTasks([task]);
+  const set = db.setItem;
+  db.setItem = async (k,v) => {
+    if (k === 'planner-owners') throw new Error('read only');
+    return set(k,v);
+  };
+  assert.equal(await session.link('ru','second'),false);
+  const background = sessionPlans(db);
+  await assert.rejects(background.tasks());
+  await assert.rejects(background.setTasks([]));
+  await background.release(false);
+  db.setItem = set;
+  assert.deepEqual(await session.select('uz','one'), [task]);
 });

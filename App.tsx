@@ -70,7 +70,15 @@ export default function App() {
     ref.syncing = false;
     setRefreshing(false); setResultsBusy(false); setResultsError(null);
     try {
-      await writes.reset(() => saved.clear(erasePlan));
+      await writes.reset(async () => {
+        const released = await saved.clear(erasePlan);
+        if (erasePlan && !released) {
+          const warning = ref.lang === 'uz' ? 'Telefondagi Reja o‘chirilganini tasdiqlab bo‘lmadi.'
+            : 'Не удалось подтвердить удаление плана с телефона.';
+          if (Platform.OS === 'web') window.alert(warning);
+          else Alert.alert(warning);
+        }
+      });
     } catch {
       ref.closing = false;
       Alert.alert(TEXTS[ref.lang].errors.other);
@@ -255,22 +263,17 @@ export default function App() {
       const loginWrite = writes.reset(async () => {
         if (!adding) {
           await saved.clear();
-          await saved.selectPlan(site, username);
-          try {
-            setTasks(await saved.tasks());
-            setStorageError(false);
-          } catch {
-            setTasks([]);
-            setStorageError(true);
-          }
-        } else {
-          await saved.linkPlan(site, username);
+          const items = await saved.selectPlan(site, username);
+          setTasks(items ?? []);
+          setStorageError(items === null);
+        } else if (!(await saved.linkPlan(site, username))) {
+          setTasks([]);
+          setStorageError(true);
         }
         ref.resultId++;
         setResults(null); setResultsBusy(false); setResultsError(null);
         await saved.clearResults();
         await token.set(answer.token);
-        await saved.setDemo(false);
       });
       const loggedIn = ref.session;
       await loginWrite;
@@ -296,7 +299,12 @@ export default function App() {
     if (ref.loggingIn || ref.closing || ref.signedIn) return;
     ref.loggingIn = true;
     try {
-      await writes.reset(async () => { await saved.clear(); await saved.startDemoPlan(); await saved.setDemo(true); });
+      await writes.reset(async () => {
+        await saved.clear();
+        const items = await saved.startDemoPlan();
+        setTasks(items ?? []);
+        setStorageError(items === null);
+      });
       setLoginError(null); setDemo(true);
       setAllowed(await askPermission().catch(() => false));
       const next = demoState(Date.now(), lang);
@@ -330,7 +338,7 @@ export default function App() {
 
   const saveTasks = async (next: Task[]) => {
     const session = live.current.session;
-    if (live.current.closing) return;
+    if (live.current.closing || storageError) return;
     await writes.run(() => saved.setTasks(next), session);
     if (session !== live.current.session) return;
     setTasks(next);
@@ -402,7 +410,10 @@ export default function App() {
                       const next = await api.removeSite(site);
                       if (session !== ref.session || ref.closing) return;
                       await writes.reset(async () => {
-                        await saved.unlinkPlan(site);
+                        if (!(await saved.unlinkPlan(site))) {
+                          setTasks([]);
+                          setStorageError(true);
+                        }
                         if (site === 'uz') {
                           ref.resultId++;
                           setResults(null); setResultsBusy(false); setResultsError(null);

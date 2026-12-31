@@ -8,7 +8,6 @@ type Storage = {
   removeItem(key: string): Promise<void>;
 };
 const active = 'planner-active';
-const legacy = 'planner-v1';
 const demo = 'planner-demo';
 const v2 = 'planner-v2:';
 const directory = 'planner-owners';
@@ -41,7 +40,7 @@ export function planStorage(db: Storage) {
   }
   async function current() {
     const key = await db.getItem(active);
-    if (key === null) return legacy;
+    if (!key) throw new Error('No active planner');
     if (key === demo || oldOwner(key)) return key;
     if (/^planner-v3:(0|[1-9]\d*)$/.test(key) && (await owners())[Number(key.split(':')[1])]) return key;
     throw new Error('Invalid planner owner');
@@ -73,7 +72,7 @@ export function planStorage(db: Storage) {
   }
   async function change(site: Site, login?: string) {
     const key = await current();
-    if (key === demo || key === legacy) return;
+    if (key === demo) throw new Error('Demo cannot link accounts');
     const rows = await owners();
     const old = oldOwner(key);
     const owner = old ?? rows[Number(key.split(':')[1])];
@@ -89,6 +88,7 @@ export function planStorage(db: Storage) {
   }
   return {
     async select(site: Site, login: string) {
+      await db.removeItem(active);
       const name = normalize(login);
       const rows = await owners();
       const index = rows.findIndex(row => row[site] === name);
@@ -100,6 +100,7 @@ export function planStorage(db: Storage) {
     link: (site: Site, login: string) => change(site, login),
     unlink: (site: Site) => change(site),
     async startDemo() {
+      await db.removeItem(active);
       await db.removeItem(demo);
       await db.setItem(active, demo);
     },
@@ -108,6 +109,7 @@ export function planStorage(db: Storage) {
     async release(erase = false) {
       // Never delete data via an invalid pointer. Reads still report corruption.
       const key = await current().catch(() => null);
+
       try {
         if (key && (erase || key === demo)) {
           await db.removeItem(key);
@@ -117,8 +119,73 @@ export function planStorage(db: Storage) {
             await db.setItem(directory, JSON.stringify(rows));
           }
         }
+        return !erase || !!key;
       } finally {
         await db.removeItem(active);
+      }
+    },
+  };
+}
+
+// The existing session flag is written even if planner storage fails. Keep its
+// boolean values for healthy sessions and persist a disabled mode on failure.
+// This also protects background readers if an old active pointer cannot be removed.
+export function sessionPlans(db: Storage) {
+  const plans = planStorage(db);
+  const mode = 'demo';
+  const demoBlocked = JSON.stringify('demo-no-plan');
+  const accountBlocked = JSON.stringify('account-no-plan');
+  async function ready() {
+    const value = await db.getItem(mode);
+    if (value !== 'true' && value !== 'false') throw new Error('Planner unavailable');
+  }
+  async function open(isDemo: boolean, prepare: () => Promise<void>) {
+    let tasks: Task[] | null;
+    try {
+      await prepare();
+      tasks = await plans.tasks();
+    } catch {
+      tasks = null;
+    }
+    // saved.clear removes the previous session mode before opening a new one.
+    // Missing mode also denies access, including after a failed mode write.
+    try {
+      const blocked = isDemo ? demoBlocked : accountBlocked;
+      await db.setItem(mode, tasks === null ? blocked : JSON.stringify(isDemo));
+      return tasks;
+    } catch {
+      await db.removeItem(mode).catch(() => {});
+      return null;
+    }
+  }
+  async function update(work: () => Promise<void>) {
+    try {
+      await ready();
+      await work();
+      return true;
+    } catch {
+      await db.setItem(mode, accountBlocked).catch(() => {});
+      return false;
+    }
+  }
+  return {
+    async demo() {
+      const value = await db.getItem(mode);
+      return value === 'true' || value === demoBlocked;
+    },
+    select: (site: Site, login: string) => open(false, () => plans.select(site, login)),
+    startDemo: () => open(true, plans.startDemo),
+    link: (site: Site, login: string) => update(() => plans.link(site, login)),
+    unlink: (site: Site) => update(() => plans.unlink(site)),
+    async tasks() { await ready(); return plans.tasks(); },
+    async setTasks(tasks: Task[]) { await ready(); await plans.setTasks(tasks); },
+    async release(erase: boolean) {
+      try {
+        await ready();
+        return await plans.release(erase);
+      } catch {
+        await db.removeItem(active).catch(() => {});
+        return false;
       }
     },
   };

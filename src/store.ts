@@ -1,5 +1,5 @@
 import { usableState } from './snapshot';
-import { planStorage } from './planStorage';
+import { sessionPlans } from './planStorage';
 // Telefonda saqlash (token — himoyalangan xotirada) va server bilan aloqa.
 import AsyncStorage from '@react-native-async-storage/async-storage';
 import * as SecureStore from 'expo-secure-store';
@@ -24,7 +24,7 @@ async function read<T>(key: string, fallback: T): Promise<T> {
 
 const write = (key: string, value: unknown) => AsyncStorage.setItem(key, JSON.stringify(value));
 
-const plans = planStorage(AsyncStorage);
+const plans = sessionPlans(AsyncStorage);
 
 export const saved = {
   tasks: plans.tasks,
@@ -51,13 +51,13 @@ export const saved = {
   setLastMessage: (value: number) => write(KEYS.lastMessage, value),
   lastAdmin: () => read<number>(KEYS.lastAdmin, 0),
   setLastAdmin: (value: number) => write(KEYS.lastAdmin, value),
-  demo: () => read<boolean>(KEYS.demo, false),
-  setDemo: (value: boolean) => write(KEYS.demo, value),
+  demo: () => plans.demo().catch(() => false),
   /** Hisobdan chiqish: til va eslatma sozlamalari qoladi. */
   clear: async (erasePlan = false) => {
     await token.set(null);
+    const released = await plans.release(erasePlan);
     await AsyncStorage.multiRemove([KEYS.state, KEYS.results, KEYS.lastChange, KEYS.lastMessage, KEYS.lastAdmin, KEYS.demo]);
-    await plans.release(erasePlan);
+    return released;
   },
 };
 
