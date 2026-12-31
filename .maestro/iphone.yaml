@@ -6,6 +6,7 @@ appId: uz.kazanschedule.app
 - takeScreenshot: 1-kirish
 - scrollUntilVisible: { element: "Avval namunani ko.rish" }
 - tapOn: "Avval namunani ko.rish"
+- extendedWaitUntil: { visible: "Allow", timeout: 20000, optional: true }
 - tapOn: { text: "Allow", optional: true }
 - extendedWaitUntil: { visible: "Hafta", timeout: 60000 }
 - takeScreenshot: 2-bugun

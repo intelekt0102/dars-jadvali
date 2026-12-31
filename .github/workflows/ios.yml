@@ -54,6 +54,10 @@ jobs:
           curl -Ls "https://get.maestro.mobile.dev" | bash
           mkdir -p shots && cd shots
           "$HOME/.maestro/bin/maestro" --device "$UDID" test ../.maestro/iphone.yaml || FAILED=1
+          if [ -n "$FAILED" ]; then
+            "$HOME/.maestro/bin/maestro" --device "$UDID" hierarchy 2>/dev/null | grep -E '"(accessibilityText|text|title)" : "[^"]+"' | sort -u | cut -c1-160 | head -60
+          fi
+          find "$HOME/.maestro/tests" . -name '*.png' -not -path './oxirgi.png' -exec cp {} . \; 2>/dev/null || true
           xcrun simctl io "$UDID" screenshot oxirgi.png
           xcrun simctl spawn "$UDID" launchctl list | grep kazanschedule || echo "ILOVA ISHLAMAYAPTI"
           exit ${FAILED:-0}

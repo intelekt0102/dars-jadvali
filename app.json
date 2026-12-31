@@ -131,7 +131,8 @@
       [
         "expo-secure-store",
         {
-          "configureAndroidBackup": false
+          "configureAndroidBackup": false,
+          "faceIDPermission": false
         }
       ],
       "expo-background-task",
