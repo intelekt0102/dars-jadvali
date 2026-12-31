@@ -1,6 +1,6 @@
 // Ilovaning ichidagi admin panel. Tugmaning yashirilgani himoya emas: har bir so'rovda ruxsatni server tekshiradi.
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { BackHandler, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
+import { BackHandler, KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, Switch, TextInput, View } from 'react-native';
 
 import { clock, dateText, dayKey } from './logic';
 import { adminApi, ApiError } from './store';
@@ -153,7 +153,7 @@ function Home({ stats, busy, error, onRefresh, open, onLeave }: {
         <View style={styles.card}>
           {row('chat', 'Murojaatlar', stats.waiting ? `${stats.waiting} kishi javob kutmoqda` : 'Hammasiga javob berilgan', { name: 'list', kind: 'waiting' })}
           {row('list', 'Talabalar', 'Qidirish, Premium berish, bekor qilish', { name: 'list', kind: 'all' })}
-          {row('news', 'Hammaga xabar', 'E’lon har bir talabaning suhbatiga tushadi', { name: 'broadcast' })}
+          {row('news', 'Hammaga xabar', 'Telefonlarga bildirishnoma va ilovaga e’lon yuborish', { name: 'broadcast' })}
           {row('star', 'Narxlar', PLANS.map(([key]) => money(stats.prices[key])).join(' · '), { name: 'prices' }, true)}
         </View>
 
@@ -323,18 +323,37 @@ function Card({ id, confirm }: { id: number; confirm: Confirm }) {
 function Broadcast({ stats, confirm }: { stats: AdminStats; confirm: Confirm }) {
   const [kind, setKind] = useState('all');
   const [text, setText] = useState('');
-  const [sent, setSent] = useState<number | null>(null);
+  const [preview, setPreview] = useState(true);
+  const [sent, setSent] = useState<string | null>(null);
   const { busy, error, run } = useAction();
   const count = stats.audience[kind] ?? 0;
 
   return (
     <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{ padding: PAD, paddingTop: 4, gap: 14 }}>
       <Chips wrap items={AUDIENCES} value={kind} onChange={(key) => { setKind(key); setSent(null); }} />
-      <TextInput accessibilityLabel="Xabar matni" value={text} onChangeText={(value) => { setText(value); setSent(null); }} placeholder="Xabar matni" placeholderTextColor="#66727F" multiline maxLength={2000} textAlignVertical="top" style={[inputStyle, { minHeight: 160 }]} />
-      <T s={13} c={C.soft}>Xabar ilovadagi «Admin bilan aloqa» suhbatiga tushadi. Ilovasi yopiq talabaga bildirishnoma yarim soatcha, ba’zan undan ham kech keladi. Yuborilgan xabarni qaytarib bo‘lmaydi.</T>
+      <TextInput accessibilityLabel="Xabar matni" editable={!busy} value={text} onChangeText={(value) => { setText(value); setSent(null); }} placeholder="Xabar matni" placeholderTextColor="#66727F" multiline maxLength={2000} textAlignVertical="top" style={[inputStyle, { minHeight: 160 }]} />
+      <View style={styles.row}>
+        <View style={{ flex: 1 }}>
+          <T w={600} s={15}>Bildirishnomada e’lon matnini ko‘rsatish</T>
+          <T s={13} c={C.soft}>{preview ? 'Matn qulflangan ekranda ham ko‘rinishi mumkin.' : 'Telefon ekranida faqat yangi e’lon haqida xabar chiqadi.'}</T>
+        </View>
+        <Switch accessibilityLabel="Bildirishnomada e’lon matnini ko‘rsatish" value={preview} disabled={busy} onValueChange={setPreview} />
+      </View>
+      <View style={[styles.card, { padding: 14, gap: 5 }]}>
+        <T w={700} s={14}>{uz.nAnnouncement}</T>
+        <T s={14}>{preview && text.trim() ? Array.from(text.trim()).slice(0, 180).join('') + (Array.from(text.trim()).length > 180 ? '…' : '') : uz.nReplyBody}</T>
+      </View>
+      <T s={13} c={C.soft}>To‘liq matn «Admin bilan aloqa»da saqlanadi. Bildirishnoma ruxsat berilgan telefonlarda chiqadi va kechikishi mumkin. E’lonni qaytarib bo‘lmaydi.</T>
       <Problem text={error} />
-      {sent === null ? null : <View style={{ borderRadius: 14, backgroundColor: '#D5F0E0', padding: 14 }}><T w={700} s={15} c="#125035">{`Yuborildi: ${sent} kishiga`}</T></View>}
-      <Button title={`Yuborish (${count} kishi)`} busy={busy || !text.trim()} onPress={() => confirm(`${count} kishiga yuborilsinmi?`, text.trim().slice(0, 300), () => run(() => adminApi.broadcast(kind, text.trim()), (answer) => { setSent(answer.sent); setText(''); }))} />
+      {sent ? <View style={{ borderRadius: 14, backgroundColor: '#D5F0E0', padding: 14 }}><T w={700} s={15} c="#125035">{sent}</T></View> : null}
+      <Button title={`Yuborish (${count} kishi)`} busy={busy || !count || !text.trim()} onPress={() => confirm(
+        `${count} kishiga yuborilsinmi?`,
+        `${preview ? 'E’lon matni telefon ekranida ko‘rinishi mumkin.' : 'E’lon matni bildirishnomada yashiriladi.'}\n\n${text.trim().slice(0, 300)}`,
+        () => run(() => adminApi.broadcast(kind, text.trim(), preview), (answer) => {
+          setSent(`E’lon ${answer.sent} ta hisobga yuborildi.${preview && !answer.preview ? ' Serverda matnli bildirishnoma hali yoqilmagan.' : ''}`);
+          setText('');
+        }),
+      )} />
     </ScrollView>
   );
 }

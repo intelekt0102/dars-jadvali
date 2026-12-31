@@ -39,7 +39,7 @@ export type State = {
   sites: SiteInfo[];
   days: Day[];
   changes: Change[];
-  messages?: { unread: number; last: number };   // admin javoblari (eski saqlangan holatda bo'lmasligi mumkin)
+  messages?: { unread: number; last: number; announcement?: number; reply?: number; preview?: string };   // admin javoblari (eski saqlangan holatda bo'lmasligi mumkin)
   prices?: Prices;
   admin?: { waiting: number; last: number };     // faqat admin telefonida
   pending?: boolean;                             // sayt hali javob bermadi: bu saqlangan jadval, birozdan keyin qayta so'raladi

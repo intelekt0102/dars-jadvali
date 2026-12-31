@@ -8,9 +8,14 @@ const steps=[],scheduled=new Set(),events={};
 let fail=false,lastChange=0,lastMessage=0,lastAdmin=0,refresh=0,failures=0,token='demo1',savedCount=0,pushes=0;
 Date.now = () => Date.parse('2026-12-28T16:52:00+05:00');
 const state=demoState(Date.now(),'uz');
+const shown=[];
+let response=null;
 const n={
+ addNotificationResponseReceivedListener:fn=>{events.tap=fn;return {remove(){delete events.tap}}},
+ getLastNotificationResponse:()=>response,
+ clearLastNotificationResponse:()=>{response=null},
  setNotificationHandler(){},getPermissionsAsync:async()=>({granted:true}),
- scheduleNotificationAsync:async({identifier})=>{if(fail)throw Error('local error');steps.push('add');scheduled.add(identifier)},
+ scheduleNotificationAsync:async({identifier,content})=>{if(fail)throw Error('local error');shown.push({identifier,content});steps.push('add');scheduled.add(identifier)},
  SchedulableTriggerInputTypes:{DATE:'date'},getAllScheduledNotificationsAsync:async()=>[...scheduled].map(identifier=>({identifier})),
  cancelScheduledNotificationAsync:async id=>{steps.push('cancel');scheduled.delete(id)},
  cancelAllScheduledNotificationsAsync:async()=>{steps.push('clear');scheduled.clear()},
@@ -39,6 +44,27 @@ Module._load=original;
  await assert.rejects(m.handleAdmin(inbox,true));assert.equal(lastAdmin,0);
  fail=false;await m.handleChanges(state,true);assert.equal(lastChange,1);
  await m.handleMessages(inbox,true);await m.handleAdmin(inbox,true);assert.equal(lastMessage,4);assert.equal(lastAdmin,7);
+ const news={...state,messages:{unread:1,last:5,announcement:5,reply:0,preview:'Ertaga uchrashuv'}};
+ fail=true;await assert.rejects(m.handleMessages(news,true));assert.equal(lastMessage,4);
+ fail=false;shown.length=0;
+ await m.handleMessages(news,false);await m.handleMessages(news,true);
+ assert.equal(shown.length,1);assert.equal(shown[0].content.body,'Ertaga uchrashuv');
+ assert.equal(shown[0].identifier,'announcement');
+ await m.handleMessages({...state,messages:{unread:2,last:7,announcement:6,reply:7}},true);
+ assert.deepEqual(shown.slice(1).map(r=>r.identifier),['announcement','reply']);
+ assert.ok(shown.slice(1).every(r=>r.content.body==='O‘qish uchun ilovani oching.'));
+ let opened=0;
+ const tap=identifier=>({notification:{request:{identifier}}});
+ response=tap('announcement');
+ const stop=m.watchInbox(()=>opened++);
+ assert.equal(response,null);assert.equal(opened,1);
+ events.tap(tap('lesson'));assert.equal(opened,1);
+ events.tap(tap('reply'));assert.equal(opened,2);
+ stop();assert.equal(events.tap,undefined);
+ n.getPermissionsAsync=async()=>({granted:false});
+ await m.handleMessages({...state,messages:{unread:1,last:8,announcement:8,preview:'hidden'}},true);
+ assert.equal(shown.length,3);
+ n.getPermissionsAsync=async()=>({granted:true});
  await m.startPush();await m.startPush();assert.equal(pushes,1);
  const origTimer=global.setTimeout;global.setTimeout=(f,t)=>origTimer(f,0);
  failures=2;await events['push-sync']();assert.equal(refresh,3);assert.equal(savedCount,1);

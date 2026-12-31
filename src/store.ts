@@ -153,6 +153,6 @@ export const adminApi = {
   end: (id: number) => call<AdminCard>('POST', `/app/admin/users/${id}/end`, undefined, 30),
   message: (id: number, text: string) => call<AdminCard>('POST', `/app/admin/users/${id}/message`, { text }, 30),
   block: (id: number, blocked: boolean) => call<AdminCard>('POST', `/app/admin/users/${id}/block`, { blocked }, 30),
-  broadcast: (kind: string, text: string) => call<{ sent: number }>('POST', '/app/admin/broadcast', { kind, text }, 60),
+  broadcast: (kind: string, text: string, preview: boolean) => call<{ sent: number; preview?: boolean }>('POST', '/app/admin/broadcast', { kind, text, preview }, 60),
   prices: (prices: Prices) => call<AdminStats>('POST', '/app/admin/prices', { prices }, 30),
 };

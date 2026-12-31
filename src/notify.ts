@@ -124,15 +124,38 @@ export async function handleChanges(state: State, notify: boolean) {
 
 /** Admin javobi haqida bir marta xabar beradi. */
 export async function handleMessages(state: State, notify: boolean) {
-  const { unread, last } = state.messages ?? { unread: 0, last: 0 };
-  if (!unread || last <= (await saved.lastMessage())) return;
+  const inbox = state.messages;
+  if (!inbox?.unread) return;
+  const previous = await saved.lastMessage();
+  if (inbox.last <= previous) return;
 
-  if (native && notify) {
+  const announcement = inbox.announcement ?? 0;
+  if (native && (notify || announcement > previous) && await hasPermission()) {
     const t = TEXTS[await saved.lang()];
-    await show('reply', t.nReply, t.nReplyBody);
+    if (announcement > previous) {
+      const body = typeof inbox.preview === 'string' ? inbox.preview.trim() : '';
+      await show('announcement', t.nAnnouncement, body || t.nReplyBody);
+    }
+    // Older servers only report last. Private replies always use generic text.
+    if (notify && (inbox.reply ?? (announcement ? 0 : inbox.last)) > previous) {
+      await show('reply', t.nReply, t.nReplyBody);
+    }
   }
 
-  await saved.setLastMessage(last);
+  await saved.setLastMessage(inbox.last);
+}
+
+export function watchInbox(open: () => void) {
+  if (!native) return () => {};
+  const receive = (response: Notifications.NotificationResponse | null) => {
+    const id = response?.notification.request.identifier;
+    if (id !== 'announcement' && id !== 'reply') return;
+    Notifications.clearLastNotificationResponse();
+    open();
+  };
+  const subscription = Notifications.addNotificationResponseReceivedListener(receive);
+  receive(Notifications.getLastNotificationResponse());
+  return () => subscription.remove();
 }
 
 /** Admin telefonida: talaba yangi savol yozgan bo'lsa, bir marta xabar beradi. */

@@ -14,7 +14,7 @@ import { AdminCodeScreen, AdminScreen } from './src/admin';
 import { Planner, Summary } from './src/PlannerScreen';
 import type { Task } from './src/planner';
 import { demoResults, demoState } from './src/demo';
-import { askPermission, handleAdmin, handleChanges, handleMessages, hasPermission, reschedule, rescheduleCurrent, startBackground, startPush, stopBackground, testReminder, watchPushToken, whenPulled } from './src/notify';
+import { askPermission, handleAdmin, handleChanges, handleMessages, hasPermission, reschedule, rescheduleCurrent, startBackground, startPush, stopBackground, testReminder, watchInbox, watchPushToken, whenPulled } from './src/notify';
 import { LoginScreen, PremiumScreen, ResultsScreen, SettingsScreen, SupportScreen, TodayScreen, WeekScreen } from './src/screens';
 import { api, ApiError, DEFAULT_SETTINGS, saved, token } from './src/store';
 import { TEXTS } from './src/texts';
@@ -97,7 +97,7 @@ export default function App() {
     setState(next);
     await saved.setState(next);
     await handleChanges(next, false);
-    await handleMessages(next, false);
+    await handleMessages(next, false).catch(() => {});
     await handleAdmin(next, false);
     await reschedule(next).catch(() => {});
   }), []);
@@ -189,6 +189,18 @@ export default function App() {
     sync(false);
     if (!live.current.demo) { startBackground(); startPush(); }
   }, [ready, signedIn, sync]);
+
+  useEffect(() => {
+    if (!ready) return;
+    return watchInbox(() => {
+      const ref = live.current;
+      if (!ref.signedIn || ref.closing || ref.demo || ref.loggingIn) return;
+      setAdding(null);
+      setPremiumOpen(false);
+      setAdmin(null);
+      setSupportOpen(true);
+    });
+  }, [ready]);
 
   // Android vidjetni o'zi qo'ydirmaydi: hisobga kirilgach bir marta taklif qilamiz, qolganini telefonning o'zi so'raydi
   const paid = !!state?.premium;
