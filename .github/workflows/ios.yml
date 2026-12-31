@@ -53,6 +53,7 @@ jobs:
           tail -3 build.log
           echo "Ogohlantirishlar: $(grep -c warning: build.log)"
           APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app)
+          (cd .. && node tests/widget-iphone.cjs | sed 's/^/::notice::/'; exit ${PIPESTATUS[0]})
           mkdir -p ../tayyor && ditto "$APP" "../tayyor/$(basename "$APP")"
           plutil -p "$APP/Info.plist" | grep -E "CFBundleShortVersion|CFBundleVersion|MinimumOS|UIBackgroundModes|ITSApp|UsageDescription"
           ls "$APP" | grep -i privacy || true
@@ -80,19 +81,8 @@ jobs:
           fi
           find "$HOME/.maestro/tests" . -name '*.png' -not -path './oxirgi.png' -exec cp {} . \; 2>/dev/null || true
           xcrun simctl io "$UDID" screenshot oxirgi.png
+          swift ../.maestro/oqi.swift [0-9]-*.png || true
           xcrun simctl spawn "$UDID" launchctl list | grep kazanschedule || echo "ILOVA ISHLAMAYAPTI"
-          exit ${FAILED:-0}
-      - name: Vidjet bosh ekranda (hozircha natijasi yig'ishni to'xtatmaydi)
-        continue-on-error: true
-        run: |
-          UDID=$(xcrun simctl list devices booted -j | python3 -c "import json,sys; print([x['udid'] for v in json.load(sys.stdin)['devices'].values() for x in v][0])")
-          cd shots
-          "$HOME/.maestro/bin/maestro" --device "$UDID" test ../.maestro/widget.yaml 2>&1 | tee vidjet.log; [ "${PIPESTATUS[0]}" = 0 ] || FAILED=1
-          echo "::notice::Vidjet sinovi: $(grep -E 'COMPLETED|FAILED|WARNED' vidjet.log | tr '\n' ';' | cut -c1-1500)"
-          find "$HOME/.maestro/tests" . -name 'v[0-9]-*.png' -exec cp {} . \; 2>/dev/null || true
-          xcrun simctl io "$UDID" screenshot v9-oxirgi.png
-          swift ../.maestro/oqi.swift v[0-9]-*.png || true
-          xcrun simctl spawn "$UDID" log show --last 8m --style compact --predicate 'process CONTAINS "Widget" AND messageType == error' | cut -c1-260 | tail -25
           exit ${FAILED:-0}
       - uses: actions/upload-artifact@v4
         if: always()
