@@ -380,7 +380,7 @@ export default function App() {
       if (window.confirm(t.logoutText)) void finish(window.confirm(t.erasePlan));
       return;
     }
-    Alert.alert(t.logout, t.logoutText, [
+    Alert.alert(state && state.sites.length > 1 ? t.logoutAll : t.logout, t.logoutText, [
       { text: t.no, style: 'cancel' },
       { text: t.erasePlan, style: 'destructive', onPress: () => finish(true) },
       { text: t.logout, onPress: () => finish(false) },

@@ -548,7 +548,7 @@ export function SettingsScreen({ t, state, now, settings, allowed, demo, onSetti
           })}
           <View style={[styles.row, !demo && styles.divider]}><Icon name="letters" color={C.green} size={22} /><T w={600} s={15} style={{ flex: 1 }}>{t.language}</T>{link(t.languageName, onLang)}</View>
           {demo ? null : <>
-            <View style={styles.divider}>{link(t.logout, onLogout, C.ink)}</View>
+            <View style={styles.divider}>{link(state.sites.length > 1 ? t.logoutAll : t.logout, onLogout, C.ink)}</View>
             {link(t.deleteAccount, onDelete, C.red)}
           </>}
         </View>
