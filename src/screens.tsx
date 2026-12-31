@@ -364,9 +364,11 @@ export function ResultsScreen({ t, lang, state, now, results, busy, error, onRef
     <View style={[styles.card, { padding: 22, gap: 8 }]}><T w={700} s={17}>{title}</T>{text ? <T s={14} c={C.soft}>{text}</T> : null}{button}</View>
   );
 
+  const hasUz = state.sites.some(site => site.site === 'uz');
+  const showUpdate = hasUz && state.premium && results;
   let body: React.ReactNode;
 
-  if (!state.sites.some((site) => site.site === 'uz')) body = message(t.resultsNoUz);
+  if (!hasUz) body = message(t.resultsNoUz);
   else if (!state.premium) body = message(t.lockedTitle, t.lockedText, <Button title={t.lockedButton} onPress={onPremium} height={48} size={15} />);
   else if (!results) body = busy ? message(t.loading) : message(t.errors[error ?? 'other'] ?? t.errors.other, undefined, <Button title={t.retry} onPress={onRefresh} height={48} size={15} />);
   else if (tab === 'practical') {
@@ -425,12 +427,22 @@ export function ResultsScreen({ t, lang, state, now, results, busy, error, onRef
 
   return (
     <ScrollView refreshControl={<RefreshControl refreshing={busy} onRefresh={onRefresh} colors={[C.green]} tintColor={C.green} />} contentContainerStyle={{ paddingBottom: 24 }}>
-      <Title title={t.resultsTitle} right={results ? <T s={13} c={C.soft} style={{ paddingBottom: 5 }}>{busy ? t.updating : t.updatedAt(clock(results.updated))}</T> : null} />
-      <View style={{ paddingHorizontal: PAD, paddingTop: 14, gap: 12 }}>
-        <Segments<'practical' | 'exams'> items={[['practical', t.tabPractical], ['exams', t.tabExams]]} value={tab} onChange={setTab} />
-        {results && state.premium && (results.problem || error) ? <T s={14} c="#795200">{t.resultsStale}</T> : null}
+      <Title title={t.resultsTitle} />
+      <View style={{ paddingHorizontal: PAD, paddingTop: 8, gap: 12 }}>
+        {hasUz ? <>
+          <View style={{ flexDirection: 'row', flexWrap: 'wrap', alignItems: 'center', justifyContent: 'space-between', gap: 6 }}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 6, paddingHorizontal: 11, paddingVertical: 6,
+              backgroundColor: '#D5F3EB', borderRadius: 16, maxWidth: '100%' }}>
+              <Icon name="globe" color={C.deep} size={17} />
+              <T w={700} s={14} c={C.deep} style={{ flexShrink: 1 }}>{t.siteUz}</T>
+            </View>
+            {showUpdate ? <T s={13} c={C.soft}>{busy ? t.updating : t.updatedAt(clock(showUpdate.updated))}</T> : null}
+          </View>
+          <Segments<'practical' | 'exams'> items={[['practical', t.tabPractical], ['exams', t.tabExams]]} value={tab} onChange={setTab} />
+        </> : null}
+        {hasUz && results && state.premium && (results.problem || error) ? <T s={14} c="#795200">{t.resultsStale}</T> : null}
         {body}
-        {state.sites.some((site) => site.site === 'uz') ? <>
+        {hasUz ? <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 6 }}><T w={700} s={15}>{t.pagesTitle}</T><T s={13} c={C.soft}>{t.pagesNote}</T></View>
           <View style={[styles.card, { marginTop: -4 }]}>
             {t.pages.map(([path, title, icon], index) => (
