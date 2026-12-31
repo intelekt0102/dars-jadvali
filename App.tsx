@@ -18,6 +18,7 @@ import { askPermission, handleAdmin, handleChanges, handleMessages, hasPermissio
 import { LoginScreen, PremiumScreen, ResultsScreen, SettingsScreen, SupportScreen, TodayScreen, WeekScreen } from './src/screens';
 import { api, ApiError, DEFAULT_SETTINGS, saved, token } from './src/store';
 import { TEXTS } from './src/texts';
+import { checkUpdate } from './src/update';
 import type { ChatMessage, Lang, Results, Settings, Site, State } from './src/types';
 import { C, Icon, T } from './src/ui';
 import { addWidget, canOfferWidget, hasWidget } from './src/widget';
@@ -181,6 +182,8 @@ export default function App() {
     })().catch(() => setReady(true));
   }, []);
 
+  useEffect(() => { if (ready) checkUpdate(); }, [ready]);
+
   const signedIn = !!state;
   const full = !state || !!adding;
 
@@ -221,6 +224,7 @@ export default function App() {
       if (status !== 'active') return;
       setNow(Date.now());
       hasPermission().then(setAllowed);
+      checkUpdate();
       sync(false);
       if (live.current.signedIn && !live.current.demo) startPush();   // oldin ulana olmagan bo'lsa
     });

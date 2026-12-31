@@ -29,3 +29,7 @@ Push (Firebase): `google-services.json` ni loyiha ildiziga qo'ying (repozitoriyg
 ## Vidjet (Android)
 
 `src/widgetData.ts` vidjet ko'rinishlarini oldindan, vaqti bilan tuzadi; `modules/kazan-widget` (Kotlin) vaqtiga mosini chizadi va keyingisiga budilnik qo'yadi (telefonni uyg'otmaydi). Shuning uchun internetsiz va ilova yopiq bo'lsa ham ishlaydi. Premium bilan ochiladi. Android vidjetni o'zi qo'ydirmaydi: hisobga kirilgach bir marta taklif qilinadi, keyin Sozlamalardan.
+
+## Yangilanish haqida xabar (Android)
+
+Play Market'da yangi versiya chiqsa, ilova ochilganda Google'ning «Update available» oynasi chiqadi (`modules/kazan-update`, In-App Updates, IMMEDIATE). Yopilsa, bir kundan keyin yana so'raladi. Faqat Play Market'dan o'rnatilgan ilovada ishlaydi. Har yangi versiyada `app.json` dagi `versionCode` oshirilishi shart.

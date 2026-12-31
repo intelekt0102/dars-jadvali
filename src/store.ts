@@ -11,7 +11,7 @@ export const SERVER = (process.env.EXPO_PUBLIC_API_URL ?? '').trim().replace(/\/
 
 export const DEFAULT_SETTINGS: Settings = { started: true, before: true, changes: true, morning: false, minutes: 10 };
 
-const KEYS = { state: 'state', results: 'results', settings: 'settings', lang: 'lang', lastChange: 'lastChange', lastMessage: 'lastMessage', lastAdmin: 'lastAdmin', demo: 'demo', widgetAsked: 'widgetAsked' };
+const KEYS = { state: 'state', results: 'results', settings: 'settings', lang: 'lang', lastChange: 'lastChange', lastMessage: 'lastMessage', lastAdmin: 'lastAdmin', demo: 'demo', widgetAsked: 'widgetAsked', updateAsked: 'updateAsked' };
 
 async function read<T>(key: string, fallback: T): Promise<T> {
   try {
@@ -54,6 +54,8 @@ export const saved = {
   demo: () => plans.demo().catch(() => false),
   widgetAsked: () => read<boolean>(KEYS.widgetAsked, false),
   setWidgetAsked: () => write(KEYS.widgetAsked, true),
+  updateAsked: () => read<number>(KEYS.updateAsked, 0),
+  setUpdateAsked: (value: number) => write(KEYS.updateAsked, value),
   /** Hisobdan chiqish: til va eslatma sozlamalari qoladi. */
   clear: async (erasePlan = false) => {
     await token.set(null);
