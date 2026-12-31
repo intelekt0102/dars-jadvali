@@ -3,8 +3,6 @@ appId: com.apple.springboard
 ---
 - pressKey: home
 - waitForAnimationToEnd: { timeout: 4000 }
-- swipe: { direction: LEFT }
-- waitForAnimationToEnd: { timeout: 4000 }
 - longPressOn: "Kazan Schedule"
 - takeScreenshot: v1-bosib-turish
 - tapOn: { text: "Edit Home Screen", optional: true }
