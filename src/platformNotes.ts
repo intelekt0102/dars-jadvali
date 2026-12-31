@@ -11,14 +11,15 @@ export function platformNotes(state: State, day: Day | undefined, t: Texts, filt
     if (filter !== 'all' && filter !== site) continue;
     const name = site === 'uz' ? t.siteUz : t.siteRu;
     const source = day?.perSite?.[site];
-    const parts = [...(source?.marks ?? [])];
+    const parts = (source?.marks ?? []).map(m => m.trim()).filter(Boolean);
     if (site === 'uz' && holiday != null) parts.unshift(t.changeHoliday(holiday));
     else if (!day?.lessons.some(l => l.site === site)) {
       // Old snapshots only prove coverage if this is the sole site or it supplied this week.
       const known = day && (day.perSite ? source && !source.stale :
         state.sites.length === 1 || state.days.some(d => mondayOf(d.date) === mondayOf(day.date)
           && d.lessons.some(l => l.site === site)));
-      parts.push(known && updated && !problem && !state.pending ? t.noLessons : t.noData);
+      if (!known || !updated || problem || state.pending) parts.push(t.noData);
+      else if (!parts.length) parts.push(t.noLessons);
     }
     if (parts.length) notes.push([name, ...new Set(parts)].join(' · '));
   }

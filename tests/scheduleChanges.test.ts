@@ -60,7 +60,7 @@ test('Har bir bo‘sh sayt nomi, yakka hisob va RU taqvim izohi', () => {
   assert.equal(platformNotes(s, s.days[6], TEXTS.uz).length, 2);
   s.sites.shift();
   s.days[6].perSite!.ru!.marks.push('Bayram');
-  assert.deepEqual(platformNotes(s, s.days[6], TEXTS.uz), ['Rus platformasi · Bayram · Bu kuni dars yo‘q']);
+  assert.deepEqual(platformNotes(s, s.days[6], TEXTS.uz), ['Rus platformasi · Bayram']);
 });
 
 test('Yetishmagan, eskirgan, xatoli va kutilayotgan jadval bo‘sh kun emas', () => {
@@ -84,5 +84,21 @@ test('Eski serverdagi UZ izohi RU filtriga o‘tmaydi', () => {
   delete d.perSite;
   d.marks = ['UZ · Ta’til'];
   assert.deepEqual(platformNotes(s, d, TEXTS.uz), ['O‘zbek platformasi · Ta’til']);
+  assert.deepEqual(platformNotes(s, d, TEXTS.uz, 'ru'), []);
+});
+
+test('Kun izohi saqlanadi, bo‘sh RU katagida dars yo‘q, vaqtli dars yashirilmaydi', () => {
+  const s = demoState(now, 'uz'), d = s.days[6];
+  d.holiday = 'Qishki ta’til';
+  d.perSite!.uz!.marks = ['Onlayn darslar bo‘lmaydi'];
+  d.perSite!.ru!.marks = ['  '];
+  assert.deepEqual(platformNotes(s, d, TEXTS.uz), [
+    'O‘zbek platformasi · Qishki ta’til · Onlayn darslar bo‘lmaydi',
+    'Rus platformasi · Bu kuni dars yo‘q',
+  ]);
+  d.perSite!.ru!.marks = ['Новый Год'];
+  assert.deepEqual(platformNotes(s, d, TEXTS.uz, 'ru'), ['Rus platformasi · Новый Год']);
+  d.lessons = s.days[5].lessons;
+  d.perSite!.ru!.marks = [];
   assert.deepEqual(platformNotes(s, d, TEXTS.uz, 'ru'), []);
 });
