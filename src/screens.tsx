@@ -439,9 +439,9 @@ export function premiumLine(state: State, now: number, t: Texts) {
   return state.trial ? t.premiumTrial(Math.max(1, days)) : days > 3650 ? t.premiumForever : t.premiumUntil(dateText(dayKey(Date.parse(state.until)), t));
 }
 
-export function SettingsScreen({ t, state, now, settings, allowed, demo, onSettings, onAllow, onTest, onPremium, onSupport, onAdmin, onAdminCode, onConnect, onDisconnect, onLang, onLogout, onDelete }: {
+export function SettingsScreen({ t, state, now, settings, allowed, demo, onSettings, onAllow, onTest, onWidget, onPremium, onSupport, onAdmin, onAdminCode, onConnect, onDisconnect, onLang, onLogout, onDelete }: {
   t: Texts; state: State; now: number; settings: Settings; allowed: boolean; demo: boolean;
-  onSettings: (value: Settings) => void; onAllow: () => void; onTest: () => void; onPremium: () => void; onSupport: () => void; onAdmin: () => void; onAdminCode: () => void;
+  onSettings: (value: Settings) => void; onAllow: () => void; onTest: () => void; onWidget: (() => void) | null; onPremium: () => void; onSupport: () => void; onAdmin: () => void; onAdminCode: () => void;
   onConnect: (site: Site) => void; onDisconnect: (site: Site) => void; onLang: () => void; onLogout: () => void; onDelete: () => void;
 }) {
   const rows: ['started' | 'before' | 'changes' | 'morning', string, string, 'bell' | 'today' | 'change' | 'sun', boolean][] = [
@@ -504,6 +504,14 @@ export function SettingsScreen({ t, state, now, settings, allowed, demo, onSetti
           ) : null}
           {link(t.testReminder, onTest)}
         </View>
+
+        {onWidget ? (
+          <Pressable accessibilityRole="button" onPress={state.premium ? onWidget : onPremium} style={[styles.card, styles.row, { minHeight: 64 }]}>
+            <Icon name="grid" color={C.green} size={22} />
+            <View style={{ flex: 1, paddingVertical: 10 }}><T w={600} s={15}>{t.widgetAdd}</T><T s={13} c={C.soft}>{state.premium ? `${t.widgetHint}. ${t.widgetHow}` : t.premium}</T></View>
+            <Icon name={state.premium ? 'right' : 'lock'} color={state.premium ? C.soft : C.green} size={20} width={2.4} />
+          </Pressable>
+        ) : null}
 
         {demo ? null : (
           <Pressable accessibilityRole="button" onPress={onSupport} style={[styles.card, styles.row, { minHeight: 64 }]}>

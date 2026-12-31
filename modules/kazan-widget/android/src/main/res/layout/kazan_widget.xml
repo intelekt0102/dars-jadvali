@@ -1,0 +1,50 @@
+<?xml version="1.0" encoding="utf-8"?>
+<LinearLayout xmlns:android="http://schemas.android.com/apk/res/android"
+  android:id="@android:id/background"
+  android:layout_width="match_parent"
+  android:layout_height="match_parent"
+  android:orientation="vertical"
+  android:background="@drawable/kazan_widget_card"
+  android:clipToOutline="true"
+  android:paddingHorizontal="8dp"
+  android:paddingVertical="8dp">
+  <LinearLayout
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="horizontal"
+    android:gravity="center_vertical"
+    android:paddingHorizontal="8dp"
+    android:paddingBottom="2dp">
+    <TextView android:id="@+id/kazan_title"
+      android:layout_height="wrap_content"
+      android:maxLines="1"
+      android:ellipsize="end"
+      android:textSize="14sp"
+      android:textColor="@color/kazan_accent"
+      android:textStyle="bold"
+      android:text="Kazan Schedule"
+      android:layout_width="0dp" android:layout_weight="1" />
+    <TextView android:id="@+id/kazan_side"
+      android:layout_height="wrap_content"
+      android:maxLines="1"
+      android:ellipsize="end"
+      android:textSize="12sp"
+      android:textColor="@color/kazan_soft"
+      android:layout_width="wrap_content" android:layout_marginStart="8dp" android:maxWidth="150dp" />
+  </LinearLayout>
+  <LinearLayout
+    android:id="@+id/kazan_rows"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:orientation="vertical" />
+  <TextView
+    android:id="@+id/kazan_note"
+    android:layout_width="match_parent"
+    android:layout_height="wrap_content"
+    android:maxLines="3"
+    android:ellipsize="end"
+    android:paddingHorizontal="8dp"
+    android:textSize="15sp"
+    android:textColor="@color/kazan_ink"
+    android:text="@string/kazan_widget_open" />
+</LinearLayout>

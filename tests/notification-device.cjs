@@ -22,7 +22,7 @@ const saved={settings:async()=>({started:true,changes:true}),lang:async()=>'uz',
  lastChange:async()=>lastChange,setLastChange:async x=>lastChange=x,lastMessage:async()=>lastMessage,setLastMessage:async x=>lastMessage=x,
  lastAdmin:async()=>lastAdmin,setLastAdmin:async x=>lastAdmin=x,setState:async()=>{savedCount++}};
 const api={state:async()=>{refresh++;if(failures-->0)throw new ApiError('offline');return state},push:async()=>{pushes++}};
-const mocked={'expo-background-task':{},'expo-notifications':n,'expo-task-manager':{defineTask:(id,f)=>events[id]=f},'react-native':{Platform:{OS:'android'}},'./store':{api,ApiError,saved,token:{get:async()=>token}}};
+const mocked={'expo-background-task':{},'expo-notifications':n,'expo-task-manager':{defineTask:(id,f)=>events[id]=f},'react-native':{Platform:{OS:'android'}},'./widget':{updateWidget(){}},'./store':{api,ApiError,saved,token:{get:async()=>token}}};
 Module._load=function(key,...rest){return Object.hasOwn(mocked,key)?mocked[key]:original.call(this,key,...rest)};
 const m=require(base+'notify.ts');
 Module._load=original;

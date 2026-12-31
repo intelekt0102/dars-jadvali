@@ -1,0 +1,8 @@
+<resources>
+  <color name="kazan_card">#17232F</color>
+  <color name="kazan_ink">#F2F5F7</color>
+  <color name="kazan_soft">#A9B6C3</color>
+  <color name="kazan_accent">#7FD3C7</color>
+  <color name="kazan_now_back">#5A3208</color>
+  <color name="kazan_now_ink">#FFE3C7</color>
+</resources>

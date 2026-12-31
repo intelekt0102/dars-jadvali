@@ -1,0 +1,5 @@
+<resources>
+  <string name="kazan_widget_name">Занятия на сегодня</string>
+  <string name="kazan_widget_about">Время сегодняшних и ближайших занятий</string>
+  <string name="kazan_widget_open">Нажмите, чтобы открыть расписание</string>
+</resources>
