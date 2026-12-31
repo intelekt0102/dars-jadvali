@@ -117,7 +117,7 @@ export function Planner({tasks, now, lang, state, save, allowed, allow, storageE
           <Icon name={x.lead!==null && !x.done && due(x)-x.lead*60000>now && allowed?'bell':'right'} size={17} color={C.soft}/>
         </View>;
       })}
-      <T s={13} c={C.soft}>{tr('Shaxsiy reja faqat shu telefonda saqlanadi. Hisobdan yoki namuna rejimidan chiqsangiz, vazifalar o‘chadi.','Личный план хранится на этом устройстве. При выходе из аккаунта или деморежима задачи удаляются.')}</T>
+      <T s={13} c={C.soft}>{tr('Shaxsiy reja faqat shu telefonda saqlanadi. Hisobdan chiqishda uni saqlash yoki o‘chirishni tanlaysiz.','Личный план хранится на этом устройстве. При выходе из аккаунта вы выберете, сохранить его или удалить.')}</T>
     </ScrollView>
     {draft && <Modal visible animationType="slide" onRequestClose={()=>{if(!busy) edit(null);}}>
       <SafeAreaView style={{flex:1,backgroundColor:C.ground}}>

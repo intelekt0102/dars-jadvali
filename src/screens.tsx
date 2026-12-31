@@ -643,6 +643,10 @@ export function SupportScreen({ t, load, send, onClose, errorCode }: {
 const DEFAULT_PRICES = { '1m': 15000, '3m': 39000, '6m': 69000, '1y': 119000 };
 const spaced = (value: number) => String(value).replace(/\B(?=(\d{3})+(?!\d))/g, ' ');
 
+// App Store: ilova ichidagi obuna faqat Apple to'lovi (IAP) orqali sotiladi, boshqa to'lov yo'liga ishora ham mumkin emas.
+// IAP qo'shilguncha iPhone'da narx va to'lov tugmasi ko'rsatilmaydi; berilgan Premium esa ishlayveradi.
+const SELLS = Platform.OS !== 'ios';
+
 export function PremiumScreen({ t, state, now, onClose, onPay }: { t: Texts; state: State; now: number; onClose: () => void; onPay: () => void }) {
   const [plan, setPlan] = useState(3);
   const prices = { ...DEFAULT_PRICES, ...state.prices };
@@ -653,18 +657,18 @@ export function PremiumScreen({ t, state, now, onClose, onPay }: { t: Texts; sta
       <Pressable accessibilityRole="button" accessibilityLabel={t.close} onPress={onClose} style={{ width: 44, height: 44, marginLeft: -10, alignItems: 'center', justifyContent: 'center' }}><Icon name="close" color="#FFFFFF" width={2.4} /></Pressable>
       <T w={800} s={28} c="#FFFFFF" accessibilityRole="header" style={{ letterSpacing: -0.5 }}>{t.payTitle}</T>
       <T w={600} s={14} c={C.gold} style={{ marginTop: 4 }}>{premiumLine(state, now, t)}</T>
-      {state.premium && !state.trial ? <T s={14} c="#D6EDE9">{t.alsoBot}</T> : null}
+      {SELLS && state.premium && !state.trial ? <T s={14} c="#D6EDE9">{t.alsoBot}</T> : null}
       <View style={{ flexDirection: 'row', marginTop: 14, paddingBottom: 4 }}>
         <View style={{ flex: 1 }} /><T w={600} s={13} c={C.mint} style={{ width: 58, textAlign: 'center' }}>{t.free}</T><T w={600} s={13} c={C.mint} style={{ width: 70, textAlign: 'center' }}>{t.premium}</T>
       </View>
-      {t.features.map(([name, free]) => (
+      {[...t.features, ...(hasWidget ? [[t.widgetFeature, false] as [string, boolean]] : [])].map(([name, free]) => (
         <View key={name} accessible accessibilityLabel={`${name}: ${free ? `${t.free}, ` : ''}${t.premium}`} style={{ flexDirection: 'row', alignItems: 'center', minHeight: 37, borderTopWidth: 1, borderTopColor: '#2C6B65' }}>
           <T s={14} c="#FFFFFF" style={{ flex: 1 }}>{name}</T>
           <View style={{ width: 58, alignItems: 'center' }}><Icon name={free ? 'check' : 'minus'} color={free ? '#FFFFFF' : '#8FBDB7'} size={20} width={2.6} /></View>
           <View style={{ width: 70, alignItems: 'center' }}><Icon name="check" color={C.gold} size={20} width={2.8} /></View>
         </View>
       ))}
-      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
+      {SELLS ? <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8, marginTop: 14 }}>
         {t.plans.map((name, index) => {
           const [months, value] = plans[index];
           const price = spaced(value), per = t.perMonth(spaced(Math.round(value / months / 100) * 100));
@@ -676,9 +680,9 @@ export function PremiumScreen({ t, state, now, onClose, onPay }: { t: Texts; sta
             </Pressable>
           );
         })}
-      </View>
+      </View> : null}
       <View style={{ flex: 1, minHeight: 14 }} />
-      <Button title={t.payButton} bg={C.gold} fg="#3D2400" onPress={onPay} />
+      {SELLS ? <Button title={t.payButton} bg={C.gold} fg="#3D2400" onPress={onPay} /> : null}
     </ScrollView>
   );
 }

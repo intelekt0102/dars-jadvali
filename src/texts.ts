@@ -90,6 +90,7 @@ const uz = {
   widgetDone: 'Bugungi darslar tugadi', widgetFree: 'Bugun dars yo‘q', widgetSignIn: 'Jadvalni ko‘rish uchun bosing va hisobingizga kiring.',
   widgetLocked: 'Vidjet Premium bilan ishlaydi. Batafsil ko‘rish uchun bosing.', widgetStale: 'Jadval eskirgan. Yangilash uchun ilovani oching.',
   widgetAsk: 'Bugungi darslar telefon ekranida turadi. Vidjet qo‘shilsinmi?', widgetLater: 'Keyinroq',
+  widgetFeature: 'Telefon ekranida vidjet',
   widgetAdd: 'Vidjet qo‘shish', widgetHint: 'Bugungi darslar telefon ekranida',
   widgetHow: 'Oyna chiqmasa: telefon ekranidagi bo‘sh joyni bosib turing → «Vidjetlar» → Kazan Schedule.',
   support: 'Admin bilan aloqa', supportHint: 'Savol yoki muammongizni yozing', supportNew: (n: number) => `${n} ta yangi xabar`,
@@ -108,7 +109,7 @@ const uz = {
   features: [
     ['Bugungi va haftalik jadval', true], ['Ikkala platforma birga', true], ['«Dars boshlandi» xabari', true],
     ['5–30 daqiqa oldin eslatma', false], ['Jadval o‘zgargani haqida xabar', false],
-    ['Davomat va qolgan amaliy darslar', false], ['Imtihongacha necha kun qoldi', false], ['Telefon ekranida vidjet (Android)', false],
+    ['Davomat va qolgan amaliy darslar', false], ['Imtihongacha necha kun qoldi', false],
   ] as [string, boolean][],
   plans: ['1 oy', '3 oy', '6 oy', '1 yil'], perMonth: (price: string) => `oyiga ${price}`, alsoBot: 'Telegram botda ham shu login bilan ishlaydi',
   currency: 'so‘m', payButton: 'Premium olish',
@@ -210,6 +211,7 @@ const ru: typeof uz = {
   widgetDone: 'Занятия на сегодня закончились', widgetFree: 'Сегодня занятий нет', widgetSignIn: 'Нажмите, чтобы войти и увидеть расписание.',
   widgetLocked: 'Виджет работает с Premium. Нажмите, чтобы узнать больше.', widgetStale: 'Расписание устарело. Откройте приложение, чтобы обновить.',
   widgetAsk: 'Занятия на сегодня будут на экране телефона. Добавить виджет?', widgetLater: 'Позже',
+  widgetFeature: 'Виджет на экране телефона',
   widgetAdd: 'Добавить виджет', widgetHint: 'Занятия на сегодня на экране телефона',
   widgetHow: 'Если окно не появилось: удерживайте пустое место на экране → «Виджеты» → Kazan Schedule.',
   support: 'Связь с администратором', supportHint: 'Напишите вопрос или проблему', supportNew: (n) => `Новых сообщений: ${n}`,
@@ -228,7 +230,7 @@ const ru: typeof uz = {
   features: [
     ['Расписание на день и неделю', true], ['Обе платформы вместе', true], ['Сообщение «Занятие началось»', true],
     ['Напоминание за 5–30 минут', false], ['Сообщение об изменениях', false],
-    ['Посещаемость и практические', false], ['Сколько дней до экзамена', false], ['Виджет на экране телефона (Android)', false],
+    ['Посещаемость и практические', false], ['Сколько дней до экзамена', false],
   ],
   plans: ['1 месяц', '3 месяца', '6 месяцев', '1 год'], perMonth: (price) => `${price} в месяц`, alsoBot: 'Работает и в Telegram-боте с тем же логином',
   currency: 'сум', payButton: 'Оформить Premium',

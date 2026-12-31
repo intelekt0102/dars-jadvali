@@ -1,0 +1,21 @@
+# iPhone simulyatorida namuna rejimi bo'ylab yurish (GitHub Actions, ios.yml)
+appId: uz.kazanschedule.app
+---
+- launchApp
+- extendedWaitUntil: { visible: "Avval namunani ko.rish", timeout: 90000 }
+- takeScreenshot: 1-kirish
+- scrollUntilVisible: { element: "Avval namunani ko.rish" }
+- tapOn: "Avval namunani ko.rish"
+- tapOn: { text: "Allow", optional: true }
+- extendedWaitUntil: { visible: "Hafta", timeout: 60000 }
+- takeScreenshot: 2-bugun
+- tapOn: "Hafta"
+- takeScreenshot: 3-hafta
+- tapOn: "Reja"
+- takeScreenshot: 4-reja
+- tapOn: "Natijalar"
+- takeScreenshot: 5-natijalar
+- tapOn: "Sozlamalar"
+- takeScreenshot: 6-sozlamalar
+- tapOn: ".*Premium.*"
+- takeScreenshot: 7-premium
