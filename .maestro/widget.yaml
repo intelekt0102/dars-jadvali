@@ -6,19 +6,28 @@ appId: com.apple.springboard
 - swipe: { direction: LEFT }
 - waitForAnimationToEnd: { timeout: 4000 }
 - longPressOn: "Kazan Schedule"
-- tapOn: "Edit Home Screen"
+- takeScreenshot: v1-bosib-turish
+- tapOn: { text: "Edit Home Screen", optional: true }
 - waitForAnimationToEnd: { timeout: 3000 }
-- tapOn: "Edit"
+- takeScreenshot: v2-tahrirlash
+- tapOn: { text: "Edit", optional: true }
+- takeScreenshot: v3-menyu
+- runFlow:
+    when: { notVisible: "Add Widget" }
+    commands:
+      - tapOn: { point: "12%,8%" }
+      - waitForAnimationToEnd: { timeout: 3000 }
+      - takeScreenshot: v4-burchak
 - tapOn: "Add Widget"
 - waitForAnimationToEnd: { timeout: 5000 }
+- takeScreenshot: v5-royxat
 - tapOn: "Search.*"
 - inputText: "Kazan"
-- takeScreenshot: 8-vidjet-qidiruv
-- hideKeyboard: { optional: true }
+- takeScreenshot: v6-qidiruv
 - tapOn: { text: "Kazan Schedule.*", index: 0 }
 - waitForAnimationToEnd: { timeout: 6000 }
-- takeScreenshot: 9-vidjet-tanlash
+- takeScreenshot: v7-tanlash
 - tapOn: ".*Add Widget.*"
-- tapOn: { text: "Done", optional: true }
 - waitForAnimationToEnd: { timeout: 8000 }
-- takeScreenshot: 10-vidjet
+- tapOn: { text: "Done", optional: true }
+- takeScreenshot: v8-vidjet
