@@ -61,7 +61,20 @@ test('Qayta rejalash va serverdan eski jadval kelishi vidjet muddatini uzaytirma
   const later = at('2027-01-15T10:00');
   assert.equal(widgetFrames(cached, later, TEXTS.ru).at(-1)!.at, at('2027-01-18T10:00'));
   cached.now = new Date(later).toISOString();
-  cached.sites[0].updated = '2027-01-08T10:00:00+05:00';
+  cached.sites.forEach(site => { site.updated = '2027-01-08T10:00:00+05:00'; });
   assert.equal(widgetFrames(cached, later, TEXTS.ru)[0].note, TEXTS.ru.widgetStale);
   assert.equal(widgetFrames(state({ until: 'invalid' }), now, TEXTS.uz)[0].note, TEXTS.uz.widgetLocked);
+});
+
+test('Bitta sayt eskirgan daqiqada faqat uning darslari yashiriladi', () => {
+  const mixed = state();
+  mixed.sites[0].updated = '2027-01-04T12:00:00+05:00';
+  const list = widgetFrames(mixed, now, TEXTS.uz);
+  assert.equal(shown('2027-01-11T11:59', list).rows.length, 3);
+  assert.deepEqual(shown('2027-01-11T12:00', list).rows.map(r => r.text), ['Tafsir']);
+  assert.equal(shown('2027-01-18T10:00', list).note, TEXTS.uz.widgetStale);
+  mixed.sites[0].updated = null;
+  assert.deepEqual(widgetFrames(mixed, now, TEXTS.ru)[0].rows.map(r => r.text), ['Tafsir']);
+  mixed.sites.pop();
+  assert.equal(widgetFrames(mixed, now, TEXTS.ru)[0].note, TEXTS.ru.widgetStale);
 });

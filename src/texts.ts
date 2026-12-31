@@ -18,7 +18,7 @@ const uz = {
   showPassword: 'Ko‘rsatish', hidePassword: 'Yashirish',
   loginButton: "Jadvalimni ko‘rsat", loginBusy: 'Saytga ulanmoqda…', loginTrial: 'Premium 7 kun bepul',
   demoButton: 'Avval namunani ko‘rish',
-  loginNote: 'Bu universitetning rasmiy dasturi emas. Parolingiz shifrlab saqlanadi va faqat jadvalingiz hamda natijalaringizni olish uchun ishlatiladi. Savolingizga javob berishi uchun admin saytdagi ismingiz, loginingiz va guruhingizni ko‘radi, parolingizni ko‘rmaydi. Hisobni istalgan payt o‘chirishingiz mumkin.',
+  loginNote: 'Login va parolingiz Kazan Schedule serveriga yuboriladi. Parolingiz shifrlab saqlanadi va faqat jadvalingiz hamda natijalaringizni olish uchun ishlatiladi. Savolingizga javob berishi uchun admin saytdagi ismingiz, loginingiz va guruhingizni ko‘radi, parolingizni ko‘rmaydi. Hisobni istalgan payt o‘chirishingiz mumkin.',
   addSiteTitle: 'Ikkinchi saytni ulash', reloginTitle: 'Saytga qayta kirish', back: 'Ortga',
 
   errors: {
@@ -134,7 +134,7 @@ const ru: typeof uz = {
   showPassword: 'Показать', hidePassword: 'Скрыть',
   loginButton: 'Показать расписание', loginBusy: 'Подключаемся к сайту…', loginTrial: 'Premium 7 дней бесплатно',
   demoButton: 'Сначала посмотреть пример',
-  loginNote: 'Это не официальное приложение университета. Пароль хранится в зашифрованном виде и нужен только для получения вашего расписания и результатов. Чтобы отвечать на вопросы, администратор видит ваше имя, логин и группу с сайта, но не пароль. Аккаунт можно удалить в любой момент.',
+  loginNote: 'Ваш логин и пароль передаются на сервер Kazan Schedule. Пароль хранится в зашифрованном виде и нужен только для получения вашего расписания и результатов. Чтобы отвечать на вопросы, администратор видит ваше имя, логин и группу с сайта, но не пароль. Аккаунт можно удалить в любой момент.',
   addSiteTitle: 'Подключить второй сайт', reloginTitle: 'Войти на сайт снова', back: 'Назад',
 
   errors: {

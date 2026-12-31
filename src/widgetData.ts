@@ -53,15 +53,17 @@ export function widgetFrames(state: State | null, now: number, t: Texts): Frame[
   if (!(paidUntil > now)) return [note(0, t.widgetLocked)];
 
   const last = state.days.reduce((key, day) => (day.date > key ? day.date : key), '');
-  // Bir hafta yangilanmagan jadvalga ishonib bo'lmaydi
-  // Sozlamani o‘zgartirish saqlangan jadvalning yoshini o‘zgartirmaydi.
-  const fetched = Math.min(now, Date.parse(state.now),
-    ...state.sites.flatMap(({ updated }) => updated ? [Date.parse(updated)] : []));
-  const stale = last ? Math.min(midnight(last) + DAY, fetched + 7 * DAY) : 0;
+  // Saytlar turli vaqtda yangilanadi. Biri eskirsa, ikkinchisining darslari qoladi.
+  const snapshot = Math.min(now, Date.parse(state.now));
+  const expiry = new Map(state.sites.map(({ site, updated }) => {
+    const fetched = updated ? Math.min(snapshot, Date.parse(updated)) : NaN;
+    return [site, Number.isFinite(fetched) ? fetched + 7 * DAY : 0] as const;
+  }));
+  const stale = last ? Math.min(midnight(last) + DAY, Math.max(0, ...expiry.values())) : 0;
   if (!(stale > now)) return [note(0, t.widgetStale)];
 
   const end = Math.min(stale, paidUntil);
-  const moments = new Set<number>([now]);
+  const moments = new Set<number>([now, ...expiry.values()]);
   for (const day of state.days) {
     moments.add(midnight(day.date));
     for (const lesson of day.lessons) span(lesson)?.forEach((moment) => moments.add(moment));
@@ -69,7 +71,10 @@ export function widgetFrames(state: State | null, now: number, t: Texts): Frame[
 
   const frames: Frame[] = [];
   for (const at of [...moments].filter((moment) => moment >= now && moment < end).sort((a, b) => a - b)) {
-    const frame = frameAt(state, at, t);
+    const days = state.days.map((day) => ({
+      ...day, lessons: day.lessons.filter(({ site }) => (expiry.get(site) ?? 0) > at),
+    }));
+    const frame = frameAt({ ...state, days }, at, t);
     const previous = frames[frames.length - 1];
     if (!previous || JSON.stringify({ ...previous, at }) !== JSON.stringify(frame)) frames.push(frame);
   }
