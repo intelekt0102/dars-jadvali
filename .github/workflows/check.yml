@@ -1,0 +1,36 @@
+name: Tezkor tekshiruv
+on:
+  push:
+    branches: [chatgpt-dev, claude-dev]
+    paths:
+      - 'src/**'
+      - 'tests/**'
+      - 'modules/**'
+      - 'App.tsx'
+      - 'index.ts'
+      - 'app.json'
+      - 'app.config.js'
+      - 'tsconfig.json'
+      - 'package*.json'
+      - '.github/workflows/check.yml'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+concurrency:
+  group: checks-${{ github.ref }}
+  cancel-in-progress: true
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    timeout-minutes: 12
+    steps:
+      - uses: actions/checkout@v5
+      - uses: actions/setup-node@v5
+        with:
+          node-version: 22
+          cache: npm
+      - run: npm ci --prefer-offline --no-audit --no-fund
+      - run: npm run check
