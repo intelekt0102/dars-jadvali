@@ -64,6 +64,14 @@ export async function testReminder() {
   await show(TEST_ID, t.nTest, t.nTestBody, Date.now() + 5000);
 }
 
+// Ruxsat oynasi yoki sozlamani saqlash tugaguncha hisob va jadval almashishi mumkin.
+export function rescheduleCurrent(session: number, demo: State | null) {
+  return writes.run(async () => {
+    const latest = demo ?? await saved.state();
+    if (latest && session === writes.current) await reschedule(latest);
+  }, session);
+}
+
 let planning: Promise<void> = Promise.resolve();
 
 /** Telefondagi rejani joriy jadvalga moslaydi (faqat farqini). Ketma-ket chaqiruvlar navbat bilan bajariladi. */

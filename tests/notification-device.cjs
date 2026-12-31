@@ -22,7 +22,8 @@ const saved={settings:async()=>({started:true,changes:true}),lang:async()=>'uz',
  lastChange:async()=>lastChange,setLastChange:async x=>lastChange=x,lastMessage:async()=>lastMessage,setLastMessage:async x=>lastMessage=x,
  lastAdmin:async()=>lastAdmin,setLastAdmin:async x=>lastAdmin=x,setState:async()=>{savedCount++}};
 const api={state:async()=>{refresh++;if(failures-->0)throw new ApiError('offline');return state},push:async()=>{pushes++}};
-const mocked={'expo-background-task':{},'expo-notifications':n,'expo-task-manager':{defineTask:(id,f)=>events[id]=f},'react-native':{Platform:{OS:'android'}},'./widget':{updateWidget(){}},'./store':{api,ApiError,saved,token:{get:async()=>token}}};
+let widget;
+const mocked={'expo-background-task':{},'expo-notifications':n,'expo-task-manager':{defineTask:(id,f)=>events[id]=f},'react-native':{Platform:{OS:'android'}},'./widget':{updateWidget(value){widget=value}},'./store':{api,ApiError,saved,token:{get:async()=>token}}};
 Module._load=function(key,...rest){return Object.hasOwn(mocked,key)?mocked[key]:original.call(this,key,...rest)};
 const m=require(base+'notify.ts');
 Module._load=original;
@@ -43,6 +44,16 @@ Module._load=original;
  failures=2;await events['push-sync']();assert.equal(refresh,3);assert.equal(savedCount,1);
  global.setTimeout=origTimer;
  api.state=async()=>{token='demo2';return state};await events['push-sync']();assert.equal(savedCount,1);
+ const {writes}=require(base+'session.ts');
+ const session=writes.current;
+ const newer={...state,now:'2026-12-28T17:00:00+05:00'};
+ saved.state=async()=>newer;
+ await m.rescheduleCurrent(session,null);
+ assert.equal(widget,newer);
+ await writes.reset(async()=>{});
  await m.reschedule(null);assert.equal(scheduled.size,0);
+ await m.rescheduleCurrent(session,state);
+ await m.rescheduleCurrent(session,null);
+ assert.equal(widget,null);assert.equal(scheduled.size,0);
  console.log("PASS simulated Android delivery, recovery, expiry and account changes");
 })().catch(e=>{console.error(e);process.exitCode=1})

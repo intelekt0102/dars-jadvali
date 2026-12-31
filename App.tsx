@@ -14,7 +14,7 @@ import { AdminCodeScreen, AdminScreen } from './src/admin';
 import { Planner, Summary } from './src/PlannerScreen';
 import type { Task } from './src/planner';
 import { demoResults, demoState } from './src/demo';
-import { askPermission, handleAdmin, handleChanges, handleMessages, hasPermission, reschedule, startBackground, startPush, stopBackground, testReminder, watchPushToken, whenPulled } from './src/notify';
+import { askPermission, handleAdmin, handleChanges, handleMessages, hasPermission, reschedule, rescheduleCurrent, startBackground, startPush, stopBackground, testReminder, watchPushToken, whenPulled } from './src/notify';
 import { LoginScreen, PremiumScreen, ResultsScreen, SettingsScreen, SupportScreen, TodayScreen, WeekScreen } from './src/screens';
 import { api, ApiError, DEFAULT_SETTINGS, saved, token } from './src/store';
 import { TEXTS } from './src/texts';
@@ -335,23 +335,27 @@ export default function App() {
     finally { ref.loggingIn = false; }
   };
 
+  const screenSession = writes.current;
+  const replan = () => rescheduleCurrent(screenSession, demo ? state : null);
+
   const toggleLang = async () => {
     const next: Lang = lang === 'uz' ? 'ru' : 'uz';
     setLangState(next);
     await saved.setLang(next);
-    if (state) await reschedule(state).catch(() => {});
+    if (state) await replan().catch(() => {});
   };
 
   const changeSettings = async (next: Settings) => {
     setSettings(next);
     await saved.setSettings(next);
-    await reschedule(state).catch(() => {});
+    await replan().catch(() => {});
   };
 
   const allow = async () => {
     const granted = await askPermission();
+    if (screenSession !== writes.current || live.current.closing) return;
     setAllowed(granted);
-    if (granted) await reschedule(state).catch(() => {});
+    if (granted) await replan().catch(() => {});
     else Linking.openSettings().catch(() => {});
   };
 
@@ -363,7 +367,7 @@ export default function App() {
     await writes.run(() => saved.setTasks(next), session);
     if (session !== live.current.session) return;
     setTasks(next);
-    await reschedule(state).catch(() => info(lang === 'uz' ? 'Eslatma rejalashtirilmadi' : 'Не удалось настроить напоминание'));
+    await replan().catch(() => info(lang === 'uz' ? 'Eslatma rejalashtirilmadi' : 'Не удалось настроить напоминание'));
   };
   const logout = () => {
     const session = live.current.session;
