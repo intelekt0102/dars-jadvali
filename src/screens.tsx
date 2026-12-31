@@ -354,7 +354,7 @@ export function ResultsScreen({ t, lang, state, now, results, busy, error, onRef
     const need = data?.subjects.reduce((sum, subject) => sum + subject.need, 0) ?? 0;
     const end = data?.period.match(/(\d{2})\.(\d{2})\.(\d{4})\s*$/);
 
-    body = !data ? message(t.resultsMissing, undefined, <Button title={t.retry} onPress={onRefresh} height={48} size={15} />) : <>
+    body = !data ? message(t.resultsMissing, undefined, <Button title={t.retry} onPress={onRefresh} height={48} size={15} />) : !data.subjects.length && !data.attendance ? message(t.practicalNone) : <>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {data.attendance ? <View style={[styles.card, { flex: 1, paddingVertical: 14 }]}><T w={800} s={32}>{data.attendance.endsWith('%') ? data.attendance : `${data.attendance}%`}</T><T s={13} c={C.soft}>{t.attendance}</T></View> : null}
         <View style={{ flex: 1, borderRadius: 18, backgroundColor: need ? C.peach : '#D5F0E0', paddingHorizontal: 16, paddingVertical: 14 }}><T w={800} s={32} c={need ? C.peachInk : '#125035'}>{need}</T><T w={600} s={13} c={need ? C.peachInk : '#125035'}>{t.toPass}</T></View>

@@ -73,6 +73,7 @@ const uz = {
   kinds: { test: 'onlayn test', oral: 'jonli imtihon', retake: 'qayta topshirish' },
   daysLeft: (n: number) => (n <= 0 ? 'hozir' : `${n} kun qoldi`),
   resultsNoUz: 'Rus platformasida davomat va amaliy darslar hisoboti yo‘q. Bu bo‘lim o‘zbek platformasi ulanganda ishlaydi.',
+  practicalNone: 'Sizga amaliy darslar biriktirilmagan.',
   resultsMissing: 'Bu bo‘limni hozir saytdan o‘qib bo‘lmadi.',
   retry: 'Qayta urinish', loading: 'Yuklanmoqda…',
 
@@ -192,6 +193,7 @@ const ru: typeof uz = {
   kinds: { test: 'онлайн-тест', oral: 'устный экзамен', retake: 'пересдача' },
   daysLeft: (n) => (n <= 0 ? 'сейчас' : `через ${n} дн.`),
   resultsNoUz: 'На русской платформе нет отчёта о посещаемости и практических. Раздел работает, когда подключена узбекская платформа.',
+  practicalNone: 'Практические занятия вам не назначены.',
   resultsMissing: 'Сейчас не удалось прочитать этот раздел на сайте.',
   retry: 'Повторить', loading: 'Загрузка…',
 
