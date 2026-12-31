@@ -1,3 +1,4 @@
+import { writes } from './session';
 // Eslatmalar. Dars eslatmalari telefonning o'zida oldindan rejalashtiriladi, shuning uchun internetsiz ham keladi.
 import * as BackgroundTask from 'expo-background-task';
 import * as Notifications from 'expo-notifications';
@@ -5,7 +6,7 @@ import * as TaskManager from 'expo-task-manager';
 import { Platform } from 'react-native';
 
 import { alerts } from './planner';
-import { changeText, planReminders } from './logic';
+import { changeText, planDiff, planReminders, TEST_ID } from './logic';
 import { api, ApiError, saved, token } from './store';
 import { TEXTS } from './texts';
 import type { State } from './types';
@@ -45,8 +46,10 @@ export async function hasPermission(): Promise<boolean> {
   return !native || (await Notifications.getPermissionsAsync()).granted;
 }
 
-async function show(title: string, body: string, at?: number) {
+/** id bir xil bo'lsa, xabar takrorlanmaydi: Android eskisining o'rniga qo'yadi. */
+async function show(id: string, title: string, body: string, at?: number) {
   await Notifications.scheduleNotificationAsync({
+    identifier: id,
     content: { title, body, sound: true },
     trigger: at
       ? { type: Notifications.SchedulableTriggerInputTypes.DATE, date: new Date(at), channelId: CHANNEL }
@@ -57,12 +60,12 @@ async function show(title: string, body: string, at?: number) {
 export async function testReminder() {
   if (!native) return;
   const t = TEXTS[await saved.lang()];
-  await show(t.nTest, t.nTestBody, Date.now() + 5000);
+  await show(TEST_ID, t.nTest, t.nTestBody, Date.now() + 5000);
 }
 
 let planning: Promise<void> = Promise.resolve();
 
-/** Eski rejani o'chirib, joriy jadval bo'yicha qaytadan tuzadi. Ketma-ket chaqiruvlar navbat bilan bajariladi. */
+/** Telefondagi rejani joriy jadvalga moslaydi (faqat farqini). Ketma-ket chaqiruvlar navbat bilan bajariladi. */
 export function reschedule(state: State | null): Promise<void> {
   if (!native) return Promise.resolve();
 
@@ -70,14 +73,20 @@ export function reschedule(state: State | null): Promise<void> {
     const settings = await saved.settings();
     const lang = await saved.lang();
     const t = TEXTS[lang];
-    await Notifications.cancelAllScheduledNotificationsAsync();
 
-    if (!state || !(await hasPermission())) return;
+    if (!state || !(await hasPermission())) {
+      await Notifications.cancelAllScheduledNotificationsAsync();
+      return;
+    }
 
     const now = Date.now();
     const lessons = planReminders(state, settings, now, t);
     const tasks = alerts(await saved.tasks().catch(() => []), now, lang);
-    for (const item of [...lessons, ...tasks].sort((a,b) => a.at-b.at).slice(0, 60)) await show(item.title, item.body, item.at);
+    const planned = [...lessons, ...tasks].sort((a, b) => a.at - b.at).slice(0, 60);
+    const existing = (await Notifications.getAllScheduledNotificationsAsync()).map((item) => item.identifier);
+    const { add, cancel } = planDiff(existing, planned, now);
+    for (const item of add) await show(item.id, item.title, item.body, item.at);
+    for (const id of cancel) await Notifications.cancelScheduledNotificationAsync(id);
   });
 
   return planning;
@@ -89,13 +98,16 @@ export async function handleChanges(state: State, notify: boolean) {
   const newest = Math.max(last ?? 0, ...state.changes.map((change) => change.id));
   const fresh = last === null ? [] : state.changes.filter((change) => change.id > last);
 
-  if (newest !== last) await saved.setLastChange(newest);
+  if (newest === last) return;
 
-  if (!native || !notify || !fresh.length || !(await saved.settings()).changes) return;
+  if (native && notify && fresh.length && (await saved.settings()).changes) {
+    const t = TEXTS[await saved.lang()];
+    const body = changeText([...fresh].reverse(), Date.now(), t);
+    if (body) await show(`change:${newest}`, t.nChanged, body);
+  }
 
-  const t = TEXTS[await saved.lang()];
-  const body = changeText([...fresh].reverse(), Date.now(), t);
-  if (body) await show(t.nChanged, body);
+  // Ko'rsatilgandan KEYIN belgilanadi: Android ishni to'xtatib qo'ysa, xabar yo'qolmaydi, keyingi safar chiqadi
+  await saved.setLastChange(newest);
 }
 
 /** Admin javobi haqida bir marta xabar beradi. */
@@ -103,11 +115,12 @@ export async function handleMessages(state: State, notify: boolean) {
   const { unread, last } = state.messages ?? { unread: 0, last: 0 };
   if (!unread || last <= (await saved.lastMessage())) return;
 
-  await saved.setLastMessage(last);
-  if (!native || !notify) return;
+  if (native && notify) {
+    const t = TEXTS[await saved.lang()];
+    await show('reply', t.nReply, t.nReplyBody);
+  }
 
-  const t = TEXTS[await saved.lang()];
-  await show(t.nReply, t.nReplyBody);
+  await saved.setLastMessage(last);
 }
 
 /** Admin telefonida: talaba yangi savol yozgan bo'lsa, bir marta xabar beradi. */
@@ -115,11 +128,12 @@ export async function handleAdmin(state: State, notify: boolean) {
   const { waiting, last } = state.admin ?? { waiting: 0, last: 0 };
   if (!waiting || last <= (await saved.lastAdmin())) return;
 
+  if (native && notify) await show('waiting', 'Talabadan yangi xabar', `Javob kutayotganlar: ${waiting}`);
   await saved.setLastAdmin(last);
-  if (native && notify) await show('Talabadan yangi xabar', `Javob kutayotganlar: ${waiting}`);
 }
 
 let pulling: Promise<unknown> = Promise.resolve();
+let pushKey: string | null = null; // manzil serverga muvaffaqiyatli berilgan kirish
 let onState: ((state: State, key: string) => void) | null = null;
 
 /** Dastur ochiq turganda push kelsa, ekran ham yangilanadi. */
@@ -130,19 +144,24 @@ export function whenPulled(listener: typeof onState) {
 /** Saytga bormaydi: serverdagi tayyor holatni oladi, xabarlarni ko'rsatadi va eslatmalarni qayta rejalashtiradi. */
 function pull(): Promise<void> {
   // Navbat bilan: push va davriy tekshirish bir vaqtga to'g'ri kelsa, bitta xabar ikki marta chiqmasin
+  const epoch = writes.current;
   const next = pulling.catch(() => {}).then(async () => {
     const key = await token.get();
     if (!key || (await saved.demo())) return;
 
     const state = await api.state(false, await saved.lang(), 25);
-    if ((await token.get()) !== key) return; // shu orada hisobdan chiqildi
-
-    await saved.setState(state);
-    await handleChanges(state, true);
-    await handleMessages(state, true);
-    await handleAdmin(state, true);
-    await reschedule(state);
-    onState?.(state, key);
+    await writes.run(async () => {
+      if ((await token.get()) !== key || await saved.demo()) return;
+      await saved.setState(state);
+      onState?.(state, key);
+      const errors: unknown[] = [];
+      for (const step of [() => reschedule(state), () => handleChanges(state, true),
+        () => handleMessages(state, true), () => handleAdmin(state, true)]) {
+        if (epoch !== writes.current) return;
+        await step().catch((error) => errors.push(error));
+      }
+      if (errors.length) throw errors[0];
+    }, epoch);
   });
   pulling = next;
   return next;
@@ -162,23 +181,32 @@ if (native) {
 
   // Push: serverda yangilik bor. Xabarning o'zida matn yo'q
   TaskManager.defineTask(PUSH_TASK, async () => {
-    try {
-      await pull();
-    } catch {
-      // internet yo'q: davriy tekshirish keyinroq oladi
+    // Telefon endigina uyg'ongan yoki server yangilanayotgan bo'lishi mumkin: ikki marta qayta uriniladi
+    for (const wait of [3000, 8000, 0]) {
+      try {
+        await pull();
+        return;
+      } catch (error) {
+        const code = error instanceof ApiError ? error.code : '';
+        if (!wait || (code !== 'offline' && code !== 'other' && code !== 'server')) return; // davriy tekshirish keyinroq oladi
+        await new Promise((resolve) => setTimeout(resolve, wait));
+      }
     }
   });
 }
 
 /** Shu telefonning Firebase manzilini serverga beradi. Firebase yoki Google xizmatlari bo'lmasa, dastur pushsiz ishlayveradi. */
 export async function startPush() {
-  if (Platform.OS !== 'android') return;
+  const key = Platform.OS === 'android' && !(await saved.demo()) ? await token.get() : null;
+  if (!key || key === pushKey) return; // shu kirish uchun manzil allaqachon berilgan
   try {
     await Notifications.registerTaskAsync(PUSH_TASK);
     const { data } = await Notifications.getDevicePushTokenAsync();
-    if (typeof data === 'string' && (await token.get())) await api.push(data);
-  } catch (error) {
-    console.warn('Push yoqilmadi', error);
+    if (typeof data !== 'string' || (await token.get()) !== key) return;
+    await api.push(data);
+    pushKey = key;
+  } catch {
+    console.warn('Push yoqilmadi'); // dasturga qaytilganda yana uriniladi
   }
 }
 
@@ -186,7 +214,13 @@ export async function startPush() {
 export function watchPushToken(): () => void {
   if (Platform.OS !== 'android') return () => {};
   const subscription = Notifications.addPushTokenListener(({ data }) => {
-    token.get().then((key) => (key && typeof data === 'string' ? api.push(data) : null)).catch(() => {});
+    pushKey = null;
+    void (async () => {
+      const key = await token.get();
+      if (!key || typeof data !== 'string' || await saved.demo()) return;
+      await api.push(data);
+      if (await token.get() === key) pushKey = key;
+    })().catch(() => { pushKey = null; });
   });
   return () => subscription.remove();
 }
@@ -201,6 +235,7 @@ export async function startBackground() {
 }
 
 export async function stopBackground() {
+  pushKey = null;
   if (!native) return;
   try {
     if (await TaskManager.isTaskRegisteredAsync(TASK)) await BackgroundTask.unregisterTaskAsync(TASK);

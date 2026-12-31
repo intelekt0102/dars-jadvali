@@ -3,6 +3,9 @@ import type { Texts } from './texts';
 import type { Change, Day, Lesson, Settings, State } from './types';
 
 const MINUTE = 60_000;
+const PLAN_PREFIX = 'r:';
+const LATE_MINUTES = 30; // Android batareya tejashda eslatmani shuncha kechiktirishi mumkin
+export const TEST_ID = 'test'; // «Eslatmani sinab ko'rish»: qayta rejalash uni o'chirmaydi
 export const STARTED_MINUTES = 75; // tugash vaqti noma'lum dars shuncha vaqt «boshlangan» deb ko'rsatiladi
 const MAX_PLANNED = 50; // iOS bir vaqtda 64 tadan ortiq eslatmani saqlamaydi
 
@@ -86,6 +89,32 @@ export function changeText(changes: Change[], now: number, t: Texts): string {
 }
 
 export type Planned = { at: number; title: string; body: string };
+
+/**
+ * Telefondagi eslatmalarni yangi rejaga keltirish: faqat farqi o'zgaradi. Chaqiruvchi avval yangisini qo'shadi, keyin
+ * ortiqchasini o'chiradi, shuning uchun Android ishni yarmida to'xtatsa ham talaba eslatmasiz qolmaydi.
+ * Vaqti hozirgina kelgan, lekin Android hali chiqarmagan eslatma (u yuborilgach ro'yxatdan o'zi yo'qoladi) o'chirilmaydi.
+ */
+export function planDiff(existing: string[], planned: Planned[], now: number): { add: (Planned & { id: string })[]; cancel: string[] } {
+  const wanted = new Map<string, Planned & { id: string }>();
+
+  for (const item of planned) {
+    let hash = 5381;
+    for (const char of `${item.title}\n${item.body}`) hash = (Math.imul(hash, 33) ^ char.codePointAt(0)!) >>> 0;
+    const id = `${PLAN_PREFIX}${item.at}:${hash.toString(36)}`;
+    wanted.set(id, { ...item, id });
+  }
+
+  const arriving = (id: string) => {
+    const at = id.startsWith(PLAN_PREFIX) ? Number(id.slice(PLAN_PREFIX.length).split(':')[0]) : NaN;
+    return at <= now && at > now - LATE_MINUTES * MINUTE;
+  };
+
+  return {
+    add: [...wanted.values()].filter((item) => !existing.includes(item.id)),
+    cancel: existing.filter((id) => id !== TEST_ID && !wanted.has(id) && !arriving(id)),
+  };
+}
 
 /** Telefonda oldindan rejalashtiriladigan eslatmalar. Internet bo'lmasa ham vaqtida chiqadi. */
 export function planReminders(state: State, settings: Settings, now: number, t: Texts): Planned[] {

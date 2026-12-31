@@ -193,6 +193,7 @@ export default function App() {
       setNow(Date.now());
       hasPermission().then(setAllowed);
       sync(false);
+      if (live.current.signedIn && !live.current.demo) startPush();   // oldin ulana olmagan bo'lsa
     });
     return () => { clearInterval(timer); subscription.remove(); };
   }, [sync]);

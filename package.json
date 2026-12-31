@@ -1,6 +1,6 @@
 {
   "name": "dars-jadvali",
-  "version": "0.5.1",
+  "version": "0.5.2",
   "private": true,
   "main": "index.ts",
   "dependencies": {
@@ -32,6 +32,6 @@
   "scripts": {
     "start": "expo start",
     "web": "expo start --web",
-    "check": "tsc --noEmit && node --import tsx --test tests/*.test.ts"
+    "check": "tsc --noEmit && node --import tsx --test tests/*.test.ts && node --import tsx tests/notification-device.cjs"
   }
 }
