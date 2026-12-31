@@ -1,4 +1,4 @@
-import { usableState } from './snapshot';
+import { normalizeSchedule, usableState } from './snapshot';
 import { sessionPlans } from './planStorage';
 // Telefonda saqlash (token — himoyalangan xotirada) va server bilan aloqa.
 import AsyncStorage from '@react-native-async-storage/async-storage';
@@ -35,7 +35,7 @@ export const saved = {
   startDemoPlan: plans.startDemo,
   state: async () => {
     const snapshot = await read<unknown>(KEYS.state, null);
-    return usableState(snapshot) ? snapshot : null;
+    return usableState(snapshot) ? normalizeSchedule(snapshot) : null;
   },
   setState: (value: State) => write(KEYS.state, value),
   results: () => read<Results | null>(KEYS.results, null),
@@ -109,10 +109,14 @@ async function call<T>(method: string, path: string, body?: unknown, seconds = 9
     const data = await response.json();
 
     if (!response.ok) throw new ApiError(data?.error ?? 'other');
-    if (path === '/app/login' && (!usableState(data?.state) || typeof data?.token !== 'string' || !data.token))
-      throw new ApiError('server');
-    if ((path.startsWith('/app/state?') || path.startsWith('/app/site/')) && !usableState(data))
-      throw new ApiError('server');
+    if (path === '/app/login') {
+      if (!usableState(data?.state) || typeof data?.token !== 'string' || !data.token) throw new ApiError('server');
+      data.state = normalizeSchedule(data.state);
+    }
+    if (path.startsWith('/app/state?') || path.startsWith('/app/site/')) {
+      if (!usableState(data)) throw new ApiError('server');
+      return normalizeSchedule(data) as T;
+    }
     return data as T;
   } catch (error) {
     if (error instanceof ApiError) throw error;

@@ -162,3 +162,10 @@ export function planReminders(state: State, settings: Settings, now: number, t: 
 export function subjectOf(lesson: Lesson): string {
   return lesson.course || lesson.title;
 }
+
+// Tanlangan darsning eski nusxasini saqlamaymiz.
+export function selectedLesson(days: Pick<Day, 'date' | 'lessons'>[], selection: { id: string; date: string } | null) {
+  if (!selection) return null;
+  const lesson = days.find(day => day.date === selection.date)?.lessons.find(item => item.id === selection.id);
+  return lesson ? { lesson, date: selection.date } : null;
+}

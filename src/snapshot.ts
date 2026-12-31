@@ -22,3 +22,22 @@ export function usableState(value: unknown): value is State {
       && Number.isSafeInteger(c.id) && [c.added, c.moved, c.removed].every(items =>
         Array.isArray(items) && items.every(item => item && string(item.title) && string(item.time))));
 }
+
+const plain = (s: string) => s.trim().toLowerCase().replace(/[‘’ʻʼ`´]/g, "'").replace(/\s+/g, ' ').replace(/\.$/, '');
+
+// Oldingi server va telefondagi keshda ham UZ dam olish kuni RU darsini yashirmasin.
+export function normalizeSchedule(state: State): State {
+  const days = state.days.map(day => {
+    const mixed = day.holiday !== null && day.lessons.some(l => l.site === 'ru');
+    const lessons = day.lessons.filter(l => !mixed || l.site === 'ru').map(lesson => {
+      const course = lesson.course.trim();
+      const title = lesson.title.trim();
+      if (!course || plain(title).includes(plain(course))) return lesson;
+      return { ...lesson, title: title ? `${course} — ${title}` : course };
+    });
+    if (!mixed) return { ...day, lessons };
+    const label = day.holiday || (state.lang === 'ru' ? 'Выходной' : 'Dam olish kuni');
+    return { ...day, lessons, holiday: null, marks: [...day.marks, `UZ · ${label}`] };
+  });
+  return { ...state, days };
+}

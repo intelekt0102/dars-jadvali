@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 
 import {
-  changeLines, clock, dateText, dayKey, dayTitle, daysBetween, focusLesson, mondayOf, rangeText, shiftDay, STARTED_MINUTES, weekday,
+  selectedLesson, changeLines, clock, dateText, dayKey, dayTitle, daysBetween, focusLesson, mondayOf, rangeText, shiftDay, STARTED_MINUTES, weekday,
 } from './logic';
 import type { Texts } from './texts';
 import type { ChatMessage, Lang, Lesson, Results, Settings, Site, State } from './types';
@@ -229,7 +229,7 @@ export function TodayScreen({ summary, t, lang, state, now, refreshing, offline,
 
 export function WeekScreen({ t, state, now, refreshing, onRefresh }: Common) {
   const [offset, setOffset] = useState(0);
-  const [chosen, setChosen] = useState<{ lesson: Lesson; date: string } | null>(null);
+  const [selection, setChosen] = useState<{ id: string; date: string } | null>(null);
   const [view, setView] = useState<'list' | 'grid'>('list');
   const [filter, setFilter] = useState<'all' | Site>('all');
   const both = state.sites.length > 1;
@@ -241,6 +241,7 @@ export function WeekScreen({ t, state, now, refreshing, onRefresh }: Common) {
     const found = state.days.find((day) => day.date === date);
     return { date, holiday: found?.holiday ?? null, lessons: (found?.lessons ?? []).filter((lesson) => !both || filter === 'all' || lesson.site === filter) };
   });
+  const chosen = selectedLesson(all, selection);
   const days = all[6].lessons.length ? all : all.slice(0, 6);
   // Ro'yxat bugundan boshlanadi, o'tgan kunlar oxirida
   const busy = all.filter((day) => day.lessons.length || day.holiday !== null);
@@ -306,7 +307,7 @@ export function WeekScreen({ t, state, now, refreshing, onRefresh }: Common) {
                 {day.lessons.filter((lesson) => lesson.time === time).map((lesson) => {
                   const [bg, fg] = colors(lesson);
                   return (
-                    <Pressable key={lesson.id} accessibilityRole="button" accessibilityLabel={`${time}, ${lesson.title}`} onPress={() => setChosen({ lesson, date: day.date })}
+                    <Pressable key={lesson.id} accessibilityRole="button" accessibilityLabel={`${time}, ${lesson.title}`} onPress={() => setChosen({ id: lesson.id, date: day.date })}
                       style={{ flex: 1, borderRadius: 9, backgroundColor: bg, paddingHorizontal: 4, paddingVertical: 5, borderWidth: 1.5, borderColor: chosen?.lesson.id === lesson.id ? fg : bg }}>
                       <T w={700} s={11} c={fg} numberOfLines={3}>{lesson.course || lesson.title}</T>
                     </Pressable>
@@ -390,7 +391,7 @@ export function ResultsScreen({ t, lang, state, now, results, busy, error, onRef
           <View style={styles.card}>
             {section.items.map((item, row) => (
               <View key={row} style={[styles.row, { paddingVertical: 10 }, row < section.items.length - 1 && styles.divider]}>
-                <View style={{ flex: 1 }}><T w={700} s={15}>{item.name}</T><T s={13} c={C.soft}>{[t.needScore(item.need), item.state].filter(Boolean).join(', ')}</T></View>
+                <View style={{ flex: 1 }}><T w={700} s={15}>{item.name}</T><T s={13} c={C.soft}>{[item.need && t.needScore(item.need), item.state].filter(Boolean).join(', ')}</T></View>
                 <T w={800} s={17} c={C.green}>{item.score}</T>
               </View>
             ))}
@@ -405,6 +406,7 @@ export function ResultsScreen({ t, lang, state, now, results, busy, error, onRef
       <Title title={t.resultsTitle} right={results ? <T s={13} c={C.soft} style={{ paddingBottom: 5 }}>{busy ? t.updating : t.updatedAt(clock(results.updated))}</T> : null} />
       <View style={{ paddingHorizontal: PAD, paddingTop: 14, gap: 12 }}>
         <Segments<'practical' | 'exams'> items={[['practical', t.tabPractical], ['exams', t.tabExams]]} value={tab} onChange={setTab} />
+        {results && state.premium && (results.problem || error) ? <T s={14} c="#795200">{t.resultsStale}</T> : null}
         {body}
         {state.sites.some((site) => site.site === 'uz') ? <>
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 6 }}><T w={700} s={15}>{t.pagesTitle}</T><T s={13} c={C.soft}>{t.pagesNote}</T></View>
