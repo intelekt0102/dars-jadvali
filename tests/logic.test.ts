@@ -67,3 +67,12 @@ test('ikki tilda bir xil tuzilma', () => {
   assert.deepEqual(TEXTS.ru.features.map((row) => row[1]), t.features.map((row) => row[1]));
   assert.deepEqual(Object.keys(TEXTS.ru.errors), Object.keys(t.errors));
 });
+
+test('Dars boshlanishi bilan holat almashadi va birinchi daqiqada nol yozilmaydi', () => {
+  const start = at('2027-01-11T17:30');
+  assert.equal(focusLesson(base.days, start - 1)?.started, false);
+  assert.equal(focusLesson(base.days, start)?.started, true);
+  assert.deepEqual(TEXTS.uz.ago(0), { big: 'Hozirgina', small: 'boshlandi' });
+  assert.deepEqual(TEXTS.ru.ago(0), { big: 'Только что', small: 'началось' });
+  assert.equal(TEXTS.uz.ago(1).big, '1');
+});

@@ -127,8 +127,8 @@ export function subjectIcon(name: string): IconName {
 export function NightScene() {
   const far = '#17695F', near = '#0A3F3A', light = '#E9C77B';
   return (
-    <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ position: 'absolute', right: 0, bottom: 0 }}>
-      <Svg width={190} height={170} viewBox="0 0 190 170">
+    <View pointerEvents="none" importantForAccessibility="no-hide-descendants" accessibilityElementsHidden style={{ position: 'absolute', right: 0, bottom: 0, width: "47%", maxWidth: 156, height: 140 }}>
+      <Svg width="100%" height="100%" preserveAspectRatio="xMaxYMax meet" viewBox="0 0 190 170">
         <Path d="M121 22a27 27 0 1 0 24 40 22 22 0 1 1-24-40z" fill={light} />
         <G fill={light}>
           <Path d="M160 26l2 5 5 2-5 2-2 5-2-5-5-2 5-2z" /><Path d="M70 44l1.5 4 4 1.5-4 1.5-1.5 4-1.5-4-4-1.5 4-1.5z" /><Circle cx={172} cy={62} r={1.8} /><Circle cx={92} cy={20} r={1.6} />

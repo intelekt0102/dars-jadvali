@@ -41,7 +41,7 @@ const uz = {
 
   nextLesson: 'Keyingi dars', nowLesson: 'Dars boshlangan',
   left: (h: number, m: number) => (h ? { big: `${h}:${String(m).padStart(2, '0')}`, small: 'soat qoldi' } : { big: String(m), small: 'daqiqa qoldi' }),
-  ago: (m: number) => ({ big: String(m), small: 'daqiqa oldin' }),
+  ago: (m: number) => m ? { big: String(m), small: 'daqiqa oldin' } : { big: 'Hozirgina', small: 'boshlandi' },
   openSite: 'Darsni saytda ochish',
   noNext: 'Yuklangan jadvalda keyingi dars topilmadi',
   noLessons: 'Bu kuni dars yo‘q', noLessonsText: 'Pastga tortsangiz, sayt qayta tekshiriladi.',
@@ -162,7 +162,7 @@ const ru: typeof uz = {
 
   nextLesson: 'Следующее занятие', nowLesson: 'Занятие началось',
   left: (h, m) => (h ? { big: `${h}:${String(m).padStart(2, '0')}`, small: 'ч осталось' } : { big: String(m), small: 'мин осталось' }),
-  ago: (m) => ({ big: String(m), small: 'мин назад' }),
+  ago: (m) => m ? { big: String(m), small: 'мин назад' } : { big: 'Только что', small: 'началось' },
   openSite: 'Открыть занятие на сайте',
   noNext: 'В загруженном расписании нет предстоящих занятий',
   noLessons: 'В этот день занятий нет', noLessonsText: 'Потяните вниз, чтобы проверить сайт ещё раз.',

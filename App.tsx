@@ -228,7 +228,14 @@ export default function App() {
   }, []);
 
   useEffect(() => {
-    const timer = setInterval(() => setNow(Date.now()), 15_000);
+    // Align ticks to the clock so a lesson at 17:30 switches status at 17:30:00.
+    let timer: ReturnType<typeof setTimeout>;
+    const tick = () => {
+      const time = Date.now();
+      setNow(time);
+      timer = setTimeout(tick, 15_000 - time % 15_000);
+    };
+    tick();
     const subscription = AppState.addEventListener('change', (status) => {
       if (status !== 'active') return;
       setNow(Date.now());
@@ -236,7 +243,7 @@ export default function App() {
       sync(false);
       if (live.current.signedIn && !live.current.demo) startPush();   // oldin ulana olmagan bo'lsa
     });
-    return () => { clearInterval(timer); subscription.remove(); };
+    return () => { clearTimeout(timer); subscription.remove(); };
   }, [sync]);
 
   const premium = !!state?.premium;

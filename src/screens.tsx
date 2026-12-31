@@ -179,13 +179,20 @@ export function TodayScreen({ summary, t, lang, state, now, refreshing, offline,
       <View style={{ marginHorizontal: PAD, marginTop: 14, borderRadius: 22, backgroundColor: C.deep, padding: 18, overflow: 'hidden', minHeight: focus ? 170 : 0 }}>
         {focus ? <>
           <NightScene />
+          <View style={{ marginHorizontal: -18, marginTop: -18, marginBottom: 10, paddingHorizontal: 16, paddingVertical: 10,
+            flexDirection: 'row', alignItems: 'center', gap: 9, backgroundColor: focus.started ? '#FFCB66' : '#B5F2E1' }}>
+            <Icon name={focus.started ? 'video' : 'today'} size={23} width={2.4} color={focus.started ? '#482700' : C.deep} />
+            <T w={800} s={18} c={focus.started ? '#482700' : C.deep} accessibilityRole="header" accessibilityLiveRegion="polite"
+              style={{ flexShrink: 1, letterSpacing: 0.4, textTransform: 'uppercase' }}>
+              {focus.started ? t.nowLesson : t.nextLesson}
+            </T>
+          </View>
           <View style={{ width: '66%', flexGrow: 1 }}>
-            <T w={600} s={13} c={C.mint}>{focus.started ? t.nowLesson : t.nextLesson}</T>
             <T w={700} s={21} c="#FFFFFF" numberOfLines={2} style={{ marginTop: 2 }}>{focus.lesson.title}</T>
             <T s={14} c="#D6EDE9" style={{ marginTop: 2 }}>{`${focusDay}${focus.lesson.time}${focus.lesson.teacher ? `, ${focus.lesson.teacher}` : ''}`}</T>
             {count ? <T w={700} s={16} c={C.gold} style={{ marginTop: 4 }}>{`${count.big} ${count.small}`}</T> : null}
           </View>
-          <Button title={t.openSite} bg="#FFFFFF" fg={C.deep} height={44} size={14} style={{ alignSelf: 'flex-start', marginTop: 12 }} onPress={() => openSite(state, focus.lesson, lang)} />
+          <Button title={t.openSite} bg={focus.started ? '#FFCB66' : '#FFFFFF'} fg={focus.started ? '#482700' : C.deep} height={44} size={14} style={{ alignSelf: 'flex-start', marginTop: 12 }} onPress={() => openSite(state, focus.lesson, lang)} />
         </> : <T w={600} s={16} c="#FFFFFF">{t.noNext}</T>}
       </View>
 
