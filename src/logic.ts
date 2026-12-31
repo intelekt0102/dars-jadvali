@@ -1,6 +1,6 @@
 // Sof hisob-kitob: vaqt, keyingi dars, eslatmalar rejasi. Telefon funksiyalariga bog'liq emas (alohida sinaladi).
 import type { Texts } from './texts';
-import type { Change, Day, Lesson, Settings, State } from './types';
+import type { Change, Day, Lang, Lesson, Settings, Site, State } from './types';
 
 const MINUTE = 60_000;
 const LESSON_PREFIX = 'r:';
@@ -44,9 +44,24 @@ export function rangeText(from: string, to: string, t: Texts): string {
   return from === to ? dateText(from, t) : t.range(Number(from.slice(8)), month(from), Number(to.slice(8)), month(to));
 }
 
+/**
+ * O'tiladigan darslar. Dam olish kunini faqat o'zbek platformasi belgilaydi: u kuni rus platformasining darslari
+ * o'z vaqtida bo'laveradi (eslatmasi, kartasi va vidjeti ham).
+ */
+export function heldLessons(day: Day): Lesson[] {
+  return day.holiday === null ? day.lessons : day.lessons.filter((lesson) => lesson.site !== 'uz');
+}
+
+/** Sayt manzilini server beradi (o'zgarsa, ilovani yangilash shart emas); eski server bermasa — ma'lum manzil. */
+export function siteLink(state: State, site: Site, lang: Lang): string {
+  const link = state.sites.find((item) => item.site === site)?.link;
+  if (link && /^https:\/\/[^/]/.test(link)) return link;
+  return site === 'uz' ? `https://uz.do-kazankiu.ru/${lang}/profile/my-online-lessons` : 'https://do-kazankiu.ru/my/';
+}
+
 function timed(days: Day[]): (Lesson & { start: string })[] {
   return days
-    .flatMap((day) => (day.holiday === null ? day.lessons : []))
+    .flatMap(heldLessons)
     .filter((lesson): lesson is Lesson & { start: string } => !!lesson.start)
     .sort((a, b) => Date.parse(a.start) - Date.parse(b.start));
 }
@@ -70,6 +85,8 @@ export function changeLines(change: Change, t: Texts): string[] {
   return [
     ...(change.holiday !== null ? [t.changeHoliday(change.holiday)] : []),
     ...change.moved.map((item) => t.changeMoved(item.title, item.from, item.time)),
+    ...(change.changed ?? []).map((item) => (item.teacher
+      ? t.changeTeacher(item.title, item.time, item.from, item.teacher) : t.changeReplaced(item.title, item.time, item.from))),
     ...change.added.map((item) => t.changeAdded(item.title, item.time)),
     ...change.removed.map((item) => t.changeRemoved(item.title, item.time)),
   ];
@@ -146,11 +163,12 @@ export function planReminders(state: State, settings: Settings, now: number, t: 
   if (settings.morning) {
     for (const day of state.days) {
       const at = Date.parse(`${day.date}T07:00:00+05:00`);
-      if (day.lessons.length && day.holiday === null && at < premiumUntil) {
+      const lessons = heldLessons(day);
+      if (lessons.length && at < premiumUntil) {
         planned.push({
           at,
-          title: t.nMorning(day.lessons.length),
-          body: day.lessons.map((lesson) => `${lesson.time} ${lesson.title}`).join('\n'),
+          title: t.nMorning(lessons.length),
+          body: lessons.map((lesson) => `${lesson.time} ${lesson.title}`).join('\n'),
         });
       }
     }

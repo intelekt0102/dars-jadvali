@@ -58,6 +58,8 @@ const uz = {
   weekEmpty: 'Bu haftada dars yo‘q', weekHint: 'Batafsil ko‘rish uchun darsni bosing.',
 
   changeMoved: (n: string, a: string, b: string) => `${n} ${a} dan ${b} ga ko‘chdi`,
+  changeReplaced: (n: string, t: string, a: string) => `${t}: ${a} o‘rniga ${n}`,
+  changeTeacher: (n: string, t: string, a: string, b: string) => `${n}, ${t}: ustoz ${a} o‘rniga ${b}`,
   changeAdded: (n: string, t: string) => `${n} qo‘shildi, ${t}`,
   changeRemoved: (n: string, t: string) => `${n} olib tashlandi, ${t}`,
   changeHoliday: (n: string) => n || 'Dam olish kuni',
@@ -72,6 +74,7 @@ const uz = {
   daysLeft: (n: number) => (n <= 0 ? 'hozir' : `${n} kun qoldi`),
   resultsNoUz: 'Rus platformasida davomat va amaliy darslar hisoboti yo‘q. Bu bo‘lim o‘zbek platformasi ulanganda ishlaydi.',
   resultsStale: 'Natijalar to‘liq yangilanmadi. Ayrim ma’lumotlar eskirgan bo‘lishi mumkin.',
+  practicalNone: 'Sizga amaliy darslar biriktirilmagan.',
   resultsMissing: 'Bu bo‘limni hozir saytdan o‘qib bo‘lmadi.',
   retry: 'Qayta urinish', loading: 'Yuklanmoqda…',
 
@@ -176,6 +179,8 @@ const ru: typeof uz = {
   weekEmpty: 'На этой неделе занятий нет', weekHint: 'Нажмите на занятие, чтобы увидеть подробности.',
 
   changeMoved: (n, a, b) => `${n}: перенос с ${a} на ${b}`,
+  changeReplaced: (n, t, a) => `${t}: ${n} вместо ${a}`,
+  changeTeacher: (n, t, a, b) => `${n}, ${t}: преподаватель ${b} вместо ${a}`,
   changeAdded: (n, t) => `${n}: добавлено, ${t}`,
   changeRemoved: (n, t) => `${n}: отменено, ${t}`,
   changeHoliday: (n) => n || 'Выходной',
@@ -190,6 +195,7 @@ const ru: typeof uz = {
   daysLeft: (n) => (n <= 0 ? 'сейчас' : `через ${n} дн.`),
   resultsNoUz: 'На русской платформе нет отчёта о посещаемости и практических. Раздел работает, когда подключена узбекская платформа.',
   resultsStale: 'Результаты обновились не полностью. Часть данных может быть устаревшей.',
+  practicalNone: 'Практические занятия вам не назначены.',
   resultsMissing: 'Сейчас не удалось прочитать этот раздел на сайте.',
   retry: 'Повторить', loading: 'Загрузка…',
 

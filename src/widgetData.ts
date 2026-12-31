@@ -1,7 +1,7 @@
 // Vidjet nimani ko'rsatadi. Bu yerda oldindan «kadrlar» tuziladi: har biri qaysi daqiqadan boshlab ko'rinishi bilan.
 // Android qismi (modules/kazan-widget) faqat vaqtiga mos kadrni chizadi, shuning uchun vidjet internetsiz ham,
 // dastur yopiq bo'lsa ham o'z vaqtida almashadi.
-import { dateText, dayKey, dayTitle, shiftDay, STARTED_MINUTES } from './logic';
+import { dateText, dayKey, dayTitle, heldLessons, shiftDay, STARTED_MINUTES } from './logic';
 import type { Texts } from './texts';
 import type { Day, State } from './types';
 
@@ -20,7 +20,7 @@ function span(lesson: Day['lessons'][number]): [number, number] | null {
 }
 
 function rowsAt(day: Day, at: number): Row[] {
-  return day.lessons.map((lesson) => {
+  return heldLessons(day).map((lesson) => {
     const time = span(lesson);
     return { time: lesson.time, text: lesson.title, kind: !time || at < time[0] ? 'next' : at < time[1] ? 'now' : 'past' };
   });
@@ -28,7 +28,7 @@ function rowsAt(day: Day, at: number): Row[] {
 
 function frameAt(state: State, at: number, t: Texts): Frame {
   const today = dayKey(at);
-  const free = (day: Day) => day.holiday !== null || !day.lessons.length;
+  const free = (day: Day) => !heldLessons(day).length;
   const day = state.days.find((item) => item.date === today);
   const rows = day && !free(day) ? rowsAt(day, at) : [];
 

@@ -24,10 +24,11 @@ export type Change = {
   removed: Brief[];
   added: Brief[];
   moved: (Brief & { from: string })[];
+  changed?: (Brief & { from: string; teacher?: string })[];   // shu vaqtda boshqa dars; teacher bor bo'lsa — ustoz almashgan
   holiday: string | null;
 };
 
-export type SiteInfo = { site: Site; updated: string | null; problem: 'password' | 'site_down' | null; group: string };
+export type SiteInfo = { site: Site; updated: string | null; problem: 'password' | 'site_down' | null; group: string; link?: string };
 
 export type State = {
   now: string;

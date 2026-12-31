@@ -97,7 +97,9 @@ async function call<T>(method: string, path: string, body?: unknown, seconds = 9
   const timer = setTimeout(() => abort.abort(), seconds * 1000);
 
   try {
-    const response = await fetch(SERVER + path, {
+    const schedule = path === '/app/login' || path.startsWith('/app/state?') || path.startsWith('/app/site/');
+    const query = schedule ? (path.includes('?') ? '&changes=2' : '?changes=2') : '';
+    const response = await fetch(SERVER + path + query, {
       method,
       signal: abort.signal,
       headers: {

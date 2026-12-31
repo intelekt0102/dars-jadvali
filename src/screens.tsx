@@ -2,7 +2,7 @@ import React, { useCallback, useEffect, useMemo, useRef, useState } from 'react'
 import { KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, ScrollView, TextInput, View } from 'react-native';
 
 import {
-  selectedLesson, changeLines, clock, dateText, dayKey, dayTitle, daysBetween, focusLesson, mondayOf, rangeText, shiftDay, STARTED_MINUTES, weekday,
+  selectedLesson, changeLines, clock, dateText, dayKey, dayTitle, daysBetween, focusLesson, mondayOf, rangeText, shiftDay, siteLink, STARTED_MINUTES, weekday,
 } from './logic';
 import type { Texts } from './texts';
 import type { ChatMessage, Lang, Lesson, Results, Settings, Site, State } from './types';
@@ -24,9 +24,12 @@ function Title({ over, title, right }: { over?: string; title: string; right?: R
 
 const siteName = (site: Site, t: Texts) => (site === 'uz' ? t.siteUz : t.siteRu);
 
-function openSite(lesson: Lesson, lang: Lang) {
-  Linking.openURL(lesson.site === 'uz' ? `https://uz.do-kazankiu.ru/${lang}/profile/my-online-lessons` : 'https://do-kazankiu.ru/my/').catch(() => {});
+function openSite(state: State, lesson: Lesson, lang: Lang) {
+  Linking.openURL(siteLink(state, lesson.site, lang)).catch(() => {});
 }
+
+/** Dam olish kunini o'zbek platformasi belgilaydi: rus platformasida dars bo'lsa, qaysi biriniki ekani yoziladi. */
+const holidayText = (name: string, lessons: boolean, t: Texts) => `${lessons ? `${t.siteUz}: ` : ''}${name || t.changeHoliday('')}`;
 
 /** Bitta dars: vaqti, fan belgisi va rangi, ustoz, qaysi platforma. */
 function LessonCard({ lesson, colors, showSite, past }: { lesson: Lesson; colors: readonly [string, string]; showSite: boolean; past: boolean }) {
@@ -175,7 +178,7 @@ export function TodayScreen({ summary, t, lang, state, now, refreshing, offline,
             <T s={14} c="#D6EDE9" style={{ marginTop: 2 }}>{`${focusDay}${focus.lesson.time}${focus.lesson.teacher ? `, ${focus.lesson.teacher}` : ''}`}</T>
             {count ? <T w={700} s={16} c={C.gold} style={{ marginTop: 4 }}>{`${count.big} ${count.small}`}</T> : null}
           </View>
-          <Button title={t.openSite} bg="#FFFFFF" fg={C.deep} height={44} size={14} style={{ alignSelf: 'flex-start', marginTop: 12 }} onPress={() => openSite(focus.lesson, lang)} />
+          <Button title={t.openSite} bg="#FFFFFF" fg={C.deep} height={44} size={14} style={{ alignSelf: 'flex-start', marginTop: 12 }} onPress={() => openSite(state, focus.lesson, lang)} />
         </> : <T w={600} s={16} c="#FFFFFF">{t.noNext}</T>}
       </View>
 
@@ -202,7 +205,7 @@ export function TodayScreen({ summary, t, lang, state, now, refreshing, offline,
         )))}
         {day?.holiday != null || day?.marks.length ? (
           <View style={{ borderRadius: 14, backgroundColor: '#FFF3D1', paddingHorizontal: 14, paddingVertical: 11 }}>
-            <T w={600} s={14} c="#5C4300">{[...(day.holiday != null ? [day.holiday || t.changeHoliday('')] : []), ...day.marks].join('; ')}</T>
+            <T w={600} s={14} c="#5C4300">{[...(day.holiday != null ? [holidayText(day.holiday, !!day.lessons.length, t)] : []), ...day.marks].join('; ')}</T>
           </View>
         ) : null}
         {day?.lessons.length ? (
@@ -274,7 +277,7 @@ export function WeekScreen({ t, state, now, refreshing, onRefresh }: Common) {
               {day.date < today && (index === 0 || listed[index - 1].date >= today) ? <T w={700} s={13} c={C.soft} style={{ borderTopWidth: 1, borderTopColor: '#D5DDE3', paddingTop: 12 }}>{t.pastDays}</T> : null}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
                 <T w={700} s={16} c={day.date === today ? C.green : C.ink} style={{ flexShrink: 1 }}>{day.date === today ? `${t.today}, ${dateText(day.date, t)}` : `${t.days[weekday(day.date)]}, ${dateText(day.date, t)}`}</T>
-                <T s={13} c={C.soft}>{day.holiday !== null ? day.holiday || t.changeHoliday('') : t.lessonCount(day.lessons.length)}</T>
+                <T s={13} c={C.soft}>{[...(day.holiday !== null ? [holidayText(day.holiday, !!day.lessons.length, t)] : []), ...(day.lessons.length || day.holiday === null ? [t.lessonCount(day.lessons.length)] : [])].join(' · ')}</T>
               </View>
               {day.lessons.map((lesson) => (
                 <LessonCard key={lesson.id} lesson={lesson} colors={colors(lesson)} showSite={both}
@@ -352,7 +355,7 @@ export function ResultsScreen({ t, lang, state, now, results, busy, error, onRef
     const need = data?.subjects.reduce((sum, subject) => sum + subject.need, 0) ?? 0;
     const end = data?.period.match(/(\d{2})\.(\d{2})\.(\d{4})\s*$/);
 
-    body = !data ? message(t.resultsMissing, undefined, <Button title={t.retry} onPress={onRefresh} height={48} size={15} />) : <>
+    body = !data ? message(t.resultsMissing, undefined, <Button title={t.retry} onPress={onRefresh} height={48} size={15} />) : !data.subjects.length && !data.attendance ? message(t.practicalNone) : <>
       <View style={{ flexDirection: 'row', gap: 10 }}>
         {data.attendance ? <View style={[styles.card, { flex: 1, paddingVertical: 14 }]}><T w={800} s={32}>{data.attendance.endsWith('%') ? data.attendance : `${data.attendance}%`}</T><T s={13} c={C.soft}>{t.attendance}</T></View> : null}
         <View style={{ flex: 1, borderRadius: 18, backgroundColor: need ? C.peach : '#D5F0E0', paddingHorizontal: 16, paddingVertical: 14 }}><T w={800} s={32} c={need ? C.peachInk : '#125035'}>{need}</T><T w={600} s={13} c={need ? C.peachInk : '#125035'}>{t.toPass}</T></View>
@@ -412,7 +415,7 @@ export function ResultsScreen({ t, lang, state, now, results, busy, error, onRef
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', marginTop: 6 }}><T w={700} s={15}>{t.pagesTitle}</T><T s={13} c={C.soft}>{t.pagesNote}</T></View>
           <View style={[styles.card, { marginTop: -4 }]}>
             {t.pages.map(([path, title, icon], index) => (
-              <Pressable key={path} accessibilityRole="link" onPress={() => Linking.openURL(`https://uz.do-kazankiu.ru/${lang}/profile/${path}`).catch(() => {})} style={[styles.row, index < t.pages.length - 1 && styles.divider]}>
+              <Pressable key={path} accessibilityRole="link" onPress={() => Linking.openURL(`${siteLink(state, 'uz', lang).split('/').slice(0, 3).join('/')}/${lang}/profile/${path}`).catch(() => {})} style={[styles.row, index < t.pages.length - 1 && styles.divider]}>
                 <Icon name={icon} color={C.green} size={22} /><T w={600} s={15} style={{ flex: 1 }}>{title}</T><Icon name="open" color={C.green} size={20} />
               </Pressable>
             ))}

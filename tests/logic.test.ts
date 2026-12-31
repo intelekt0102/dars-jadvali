@@ -48,7 +48,7 @@ test('bepul: faqat «Dars boshlandi»; Premium tugagandan keyingi eslatma rejala
 });
 
 test('ta’til kuni eslatma yo‘q, bir vaqtdagi darslar bitta xabarda', () => {
-  const holiday: State = { ...base, days: base.days.map((day) => ({ ...day, holiday: '' })) };
+  const holiday: State = { ...base, days: base.days.map((day) => ({ ...day, holiday: '', lessons: day.lessons.filter((item) => item.site === 'uz') })) };
   assert.equal(planReminders(holiday, settings, now, t).length, 0);
   const lesson = base.days[0].lessons[0];
   const twice: State = { ...base, days: [{ ...base.days[0], lessons: [lesson, { ...lesson, id: 'x', title: 'Hadis' }] }] };

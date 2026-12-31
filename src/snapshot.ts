@@ -20,7 +20,9 @@ export function usableState(value: unknown): value is State {
         && optionalTime(l.start) && optionalTime(l.end)))
     && Array.isArray(state.changes) && state.changes.every(c => c && day(c.day)
       && Number.isSafeInteger(c.id) && [c.added, c.moved, c.removed].every(items =>
-        Array.isArray(items) && items.every(item => item && string(item.title) && string(item.time))));
+        Array.isArray(items) && items.every(item => item && string(item.title) && string(item.time)))
+      && (c.changed == null || (Array.isArray(c.changed) && c.changed.every(item =>
+        item && string(item.title) && string(item.time) && string(item.from)))));
 }
 
 const plain = (s: string) => s.trim().toLowerCase().replace(/[‘’ʻʼ`´]/g, "'").replace(/\s+/g, ' ').replace(/\.$/, '');
