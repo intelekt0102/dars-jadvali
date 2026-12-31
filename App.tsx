@@ -335,7 +335,7 @@ export default function App() {
       const next = demoState(Date.now(), lang);
       setState(next);
       await reschedule(next).catch(() => {});
-    } catch { setLoginError('other'); }
+    } catch (error) { console.warn('Namuna ochilmadi', error); setLoginError('other'); }
     finally { ref.loggingIn = false; }
   };
 

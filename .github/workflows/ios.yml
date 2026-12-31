@@ -39,9 +39,10 @@ jobs:
           cd ios
           SCHEME=$(basename *.xcworkspace .xcworkspace)
           xcodebuild -workspace "$SCHEME.xcworkspace" -scheme "$SCHEME" -configuration Release -sdk iphonesimulator \
-            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGNING_ALLOWED=NO \
+            -destination 'generic/platform=iOS Simulator' -derivedDataPath build ARCHS=arm64 ONLY_ACTIVE_ARCH=NO CODE_SIGN_IDENTITY=- CODE_SIGNING_REQUIRED=NO DEVELOPMENT_TEAM= \
             > build.log 2>&1 || { grep -E "error:|BUILD FAILED" build.log | sort -u | head -40; tail -20 build.log; exit 1; }
           tail -3 build.log
+          echo "Ogohlantirishlar: $(grep -c warning: build.log)"
           APP=$(ls -d build/Build/Products/Release-iphonesimulator/*.app)
           echo "APP=$PWD/$APP" >> "$GITHUB_ENV"
           plutil -p "$APP/Info.plist" | grep -E "CFBundleShortVersion|CFBundleVersion|MinimumOS|UIBackgroundModes|ITSApp|UsageDescription"
@@ -55,6 +56,7 @@ jobs:
           mkdir -p shots && cd shots
           "$HOME/.maestro/bin/maestro" --device "$UDID" test ../.maestro/iphone.yaml || FAILED=1
           if [ -n "$FAILED" ]; then
+            xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'process == "KazanSchedule" AND (category == "javascript" OR subsystem == "com.facebook.react.log")' | cut -c1-300 | tail -25
             "$HOME/.maestro/bin/maestro" --device "$UDID" hierarchy 2>/dev/null | grep -E '"(accessibilityText|text|title)" : "[^"]+"' | sort -u | cut -c1-160 | head -60
           fi
           find "$HOME/.maestro/tests" . -name '*.png' -not -path './oxirgi.png' -exec cp {} . \; 2>/dev/null || true
