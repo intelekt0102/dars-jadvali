@@ -1,8 +1,9 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
+import { platformNotes } from '../src/platformNotes';
 import { demoState } from '../src/demo';
 import { focusLesson, planReminders, selectedLesson } from '../src/logic';
-import { normalizeSchedule } from '../src/snapshot';
+import { normalizeSchedule, usableState } from '../src/snapshot';
 import { TEXTS } from '../src/texts';
 import { widgetFrames } from '../src/widgetData';
 
@@ -39,4 +40,49 @@ test('Fan yoki ustoz o‘zgarsa tanlangan katak, eslatma va vidjet yangilanadi',
   }
   day.lessons.shift();
   assert.equal(selectedLesson(raw.days, selection), null);
+});
+
+
+test('UZ ta’tili va RU bo‘sh kuni alohida, filtrda faqat tegishli sayt', () => {
+  const s = demoState(now, 'uz'), d = s.days[6];
+  d.holiday = '';
+  assert.deepEqual(platformNotes(s, d, TEXTS.uz), ['O‘zbek platformasi · Dam olish kuni', 'Rus platformasi · Bu kuni dars yo‘q']);
+  assert.deepEqual(platformNotes(s, d, TEXTS.ru, 'ru'), ['Русская платформа · В этот день занятий нет']);
+  assert.deepEqual(platformNotes(s, d, TEXTS.ru, 'uz'), ['Узбекская платформа · Выходной']);
+  d.holiday = 'Dam olish kuni';
+  assert.deepEqual(platformNotes(s, d, TEXTS.ru, 'uz'), ['Узбекская платформа · Выходной']);
+});
+
+test('Har bir bo‘sh sayt nomi, yakka hisob va RU taqvim izohi', () => {
+  const s = demoState(now, 'uz');
+  assert.deepEqual(platformNotes(s, s.days[1], TEXTS.uz), ['Rus platformasi · Bu kuni dars yo‘q']);
+  assert.deepEqual(platformNotes(s, s.days[5], TEXTS.uz), ['O‘zbek platformasi · Bu kuni dars yo‘q']);
+  assert.equal(platformNotes(s, s.days[6], TEXTS.uz).length, 2);
+  s.sites.shift();
+  s.days[6].perSite!.ru!.marks.push('Bayram');
+  assert.deepEqual(platformNotes(s, s.days[6], TEXTS.uz), ['Rus platformasi · Bayram · Bu kuni dars yo‘q']);
+});
+
+test('Yetishmagan, eskirgan, xatoli va kutilayotgan jadval bo‘sh kun emas', () => {
+  const s = demoState(now, 'uz'), d = s.days[6];
+  const check = () => assert.deepEqual(platformNotes(s, d, TEXTS.uz, 'ru'), [TEXTS.uz.siteRu + ' · ' + TEXTS.uz.noData]);
+  delete d.perSite!.ru;
+  check();
+  d.perSite!.ru = { marks: [], stale: true };
+  check();
+  d.perSite!.ru.stale = false;
+  s.sites[1].problem = 'site_down';
+  check();
+  s.sites[1].problem = null;
+  s.pending = true;
+  check();
+  assert.equal(usableState({...s, days:[{...d, perSite: {ru: {marks: 3}}}]}), false);
+});
+
+test('Eski serverdagi UZ izohi RU filtriga o‘tmaydi', () => {
+  const s = demoState(now, 'uz'), d = s.days[5];
+  delete d.perSite;
+  d.marks = ['UZ · Ta’til'];
+  assert.deepEqual(platformNotes(s, d, TEXTS.uz), ['O‘zbek platformasi · Ta’til']);
+  assert.deepEqual(platformNotes(s, d, TEXTS.uz, 'ru'), []);
 });

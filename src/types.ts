@@ -13,7 +13,7 @@ export type Lesson = {
   status: string;
 };
 
-export type Day = { date: string; lessons: Lesson[]; holiday: string | null; marks: string[] };
+export type Day = { date: string; perSite?: Partial<Record<Site, { marks: string[]; stale: boolean }>>; lessons: Lesson[]; holiday: string | null; marks: string[] };
 
 export type Brief = { time: string; title: string };
 

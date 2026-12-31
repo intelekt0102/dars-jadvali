@@ -14,6 +14,9 @@ export function usableState(value: unknown): value is State {
   return stamp(state.now) && optionalTime(state.until) && typeof state.premium === 'boolean'
     && Array.isArray(state.sites) && state.sites.every(s => s && site(s.site) && optionalTime(s.updated))
     && Array.isArray(state.days) && state.days.every(d => d && day(d.date)
+      && (d.perSite === undefined || (d.perSite && typeof d.perSite === 'object' && !Array.isArray(d.perSite)
+        && Object.entries(d.perSite).every(([key, value]) => site(key) && value && typeof value.stale === 'boolean'
+          && Array.isArray(value.marks) && value.marks.every(string))))
       && Array.isArray(d.marks) && d.marks.every(string)
       && Array.isArray(d.lessons) && d.lessons.every(l => l && site(l.site)
         && [l.id, l.title, l.time, l.course, l.teacher].every(string)

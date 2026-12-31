@@ -37,7 +37,7 @@ function frameAt(state: State, at: number, t: Texts): Frame {
   }
 
   // Bugun dars yo'q yoki tugadi: keyingi darsli kun
-  const side = rows.length ? t.widgetDone : day?.holiday ? day.holiday : t.widgetFree;
+  const side = rows.length ? t.widgetDone : day?.holiday != null ? 'UZ · ' + t.changeHoliday(day.holiday) : t.widgetFree;
   const next = state.days.filter((item) => item.date > today && !free(item)).sort((a, b) => a.date.localeCompare(b.date))[0];
   if (!next) return { at, title: `${t.today}, ${dateText(today, t)}`, side: '', rows: [], note: side };
 
@@ -75,7 +75,9 @@ export function widgetFrames(state: State | null, now: number, t: Texts): Frame[
       ...day, lessons: day.lessons.filter(({ site }) => (expiry.get(site) ?? 0) > at),
     }));
     const frame = frameAt({ ...state, days }, at, t);
-    const missing = state.sites.find(({ site }) => (expiry.get(site) ?? 0) <= at);
+    const today = days.find(day => day.date === dayKey(at));
+    const missing = state.sites.find(({ site }) => (expiry.get(site) ?? 0) <= at
+      || !today || (today.perSite && (!today.perSite[site] || today.perSite[site]?.stale)));
     if (missing) {
       const warning = t.widgetPartial(missing.site);
       if (frame.rows.length) frame.side = warning;

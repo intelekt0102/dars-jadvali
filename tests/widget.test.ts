@@ -34,7 +34,7 @@ test('Dam olish kuni', () => {
   free.days[0].holiday = 'Bayram';
   free.days[0].lessons = free.days[0].lessons.filter((item) => item.site === 'uz');
   const frame = widgetFrames(free, now, TEXTS.uz)[0];
-  assert.deepEqual([frame.side, frame.title], ['Bayram', 'Ertaga, 12-yanvar']);
+  assert.deepEqual([frame.side, frame.title], ['UZ · Bayram', 'Ertaga, 12-yanvar']);
 });
 
 test('Premium tugagan daqiqada yopiladi, bir hafta yangilanmasa eskirgan deyiladi', () => {

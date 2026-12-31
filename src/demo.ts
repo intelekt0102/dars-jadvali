@@ -23,6 +23,7 @@ export function demoState(now: number, lang: Lang): State {
       date,
       holiday: null,
       marks: [],
+      perSite: { uz: { marks: [], stale: false }, ru: { marks: [], stale: false } },
       lessons: WEEK[index % 7].map(([time, title, course, teacher, site]) => ({
         id: `${date}-${time}`, site, time, title, course, teacher, status: 'upcoming', end: null, start: `${date}T${time}:00+05:00`,
       })),

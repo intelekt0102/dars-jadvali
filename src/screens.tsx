@@ -4,6 +4,7 @@ import { KeyboardAvoidingView, Linking, Platform, Pressable, RefreshControl, Scr
 import {
   selectedLesson, changeLines, clock, dateText, dayKey, dayTitle, daysBetween, focusLesson, mondayOf, rangeText, shiftDay, siteLink, STARTED_MINUTES, weekday,
 } from './logic';
+import { platformNotes } from './platformNotes';
 import type { Texts } from './texts';
 import type { ChatMessage, Lang, Lesson, Results, Settings, Site, State } from './types';
 import { Button, C, Icon, NightScene, Segments, styles, subjectColors, subjectIcon, T } from './ui';
@@ -28,8 +29,14 @@ function openSite(state: State, lesson: Lesson, lang: Lang) {
   Linking.openURL(siteLink(state, lesson.site, lang)).catch(() => {});
 }
 
-/** Dam olish kunini o'zbek platformasi belgilaydi: rus platformasida dars bo'lsa, qaysi biriniki ekani yoziladi. */
-const holidayText = (name: string, lessons: boolean, t: Texts) => `${lessons ? `${t.siteUz}: ` : ''}${name || t.changeHoliday('')}`;
+function Notes({ lines }: { lines: string[] }) {
+  if (!lines.length) return null;
+  return (
+    <View style={{ borderRadius: 14, backgroundColor: '#FFF3D1', paddingHorizontal: 14, paddingVertical: 11, gap: 6 }}>
+      {lines.map((line, i) => <T key={i} w={600} s={14} c="#5C4300">{line}</T>)}
+    </View>
+  );
+}
 
 /** Bitta dars: vaqti, fan belgisi va rangi, ustoz, qaysi platforma. */
 function LessonCard({ lesson, colors, showSite, past }: { lesson: Lesson; colors: readonly [string, string]; showSite: boolean; past: boolean }) {
@@ -203,11 +210,7 @@ export function TodayScreen({ summary, t, lang, state, now, refreshing, offline,
             <Icon name="change" color="#6B3A00" size={18} width={2.2} /><T w={600} s={14} c="#6B3A00" style={{ flex: 1 }}>{change.day === selected ? line : `${dayTitle(change.day, today, t)}: ${line}`}</T>
           </View>
         )))}
-        {day?.holiday != null || day?.marks.length ? (
-          <View style={{ borderRadius: 14, backgroundColor: '#FFF3D1', paddingHorizontal: 14, paddingVertical: 11 }}>
-            <T w={600} s={14} c="#5C4300">{[...(day.holiday != null ? [holidayText(day.holiday, !!day.lessons.length, t)] : []), ...day.marks].join('; ')}</T>
-          </View>
-        ) : null}
+        <Notes lines={platformNotes(state, day, t)} />
         {day?.lessons.length ? (
           <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline' }}>
             <T w={700} s={16}>{dayTitle(selected, today, t)}</T><T s={13} c={C.soft}>{t.lessonCount(day.lessons.length)}</T>
@@ -218,8 +221,7 @@ export function TodayScreen({ summary, t, lang, state, now, refreshing, offline,
             past={!!lesson.start && Date.parse(lesson.start) <= now && focus?.lesson.id !== lesson.id} />
         ))}
         {!day?.lessons.length ? (
-          <View style={{ borderRadius: 18, backgroundColor: C.card, padding: 26, alignItems: 'center' }}>
-            <T w={700} s={17} style={{ textAlign: 'center' }}>{day ? t.noLessons : t.noData}</T>
+          <View style={{ alignItems: 'center', paddingHorizontal: 8 }}>
             <T s={14} c={C.soft} style={{ textAlign: 'center', marginTop: 2 }}>{t.noLessonsText}</T>
           </View>
         ) : null}
@@ -242,12 +244,21 @@ export function WeekScreen({ t, state, now, refreshing, onRefresh }: Common) {
   const all = Array.from({ length: 7 }, (_, index) => {
     const date = shiftDay(monday, index);
     const found = state.days.find((day) => day.date === date);
-    return { date, holiday: found?.holiday ?? null, lessons: (found?.lessons ?? []).filter((lesson) => !both || filter === 'all' || lesson.site === filter) };
+    return { date, notes: platformNotes(state, found, t, both ? filter : 'all'), lessons: (found?.lessons ?? []).filter((lesson) => !both || filter === 'all' || lesson.site === filter) };
   });
   const chosen = selectedLesson(all, selection);
   const days = all[6].lessons.length ? all : all.slice(0, 6);
   // Ro'yxat bugundan boshlanadi, o'tgan kunlar oxirida
-  const busy = all.filter((day) => day.lessons.length || day.holiday !== null);
+  const busy = all.filter(day => day.lessons.length || day.notes.length);
+  const grouped = new Map<string, string[]>();
+  for (const day of all) for (const note of day.notes) {
+    const dates = grouped.get(note) ?? [];
+    dates.push(dateText(day.date, t));
+    grouped.set(note, dates);
+  }
+  const summary = Array.from(grouped, ([note, dates]) => dates.length === 7
+    ? note.replace(t.noLessons, t.weekEmpty).replace(t.noData, t.weekNoData) : dates.join(', ') + ' — ' + note);
+  const emptyWeek = !all.some(day => day.lessons.length);
   const listed = [...busy.filter((day) => day.date >= today), ...busy.filter((day) => day.date < today)];
   const times = [...new Set(days.flatMap((day) => day.lessons.map((lesson) => lesson.time)))].sort();
 
@@ -270,24 +281,24 @@ export function WeekScreen({ t, state, now, refreshing, onRefresh }: Common) {
             style={{ width: 52, borderRadius: 15, alignItems: 'center', justifyContent: 'center', backgroundColor: C.card }}><Icon name={view === 'list' ? 'grid' : 'list'} size={22} /></Pressable>
         ) : null}
       </View>
-      {view === 'list' ? (
+      {emptyWeek ? (
+        <View style={{ paddingHorizontal: PAD, paddingTop: 14 }}><Notes lines={summary} /></View>
+      ) : view === 'list' ? (
         <View style={{ paddingHorizontal: PAD, paddingTop: 6 }}>
           {listed.map((day, index) => (
             <View key={day.date} style={{ gap: 8, paddingTop: 14 }}>
               {day.date < today && (index === 0 || listed[index - 1].date >= today) ? <T w={700} s={13} c={C.soft} style={{ borderTopWidth: 1, borderTopColor: '#D5DDE3', paddingTop: 12 }}>{t.pastDays}</T> : null}
               <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'baseline', gap: 10 }}>
                 <T w={700} s={16} c={day.date === today ? C.green : C.ink} style={{ flexShrink: 1 }}>{day.date === today ? `${t.today}, ${dateText(day.date, t)}` : `${t.days[weekday(day.date)]}, ${dateText(day.date, t)}`}</T>
-                <T s={13} c={C.soft}>{[...(day.holiday !== null ? [holidayText(day.holiday, !!day.lessons.length, t)] : []), ...(day.lessons.length || day.holiday === null ? [t.lessonCount(day.lessons.length)] : [])].join(' · ')}</T>
+                {day.lessons.length ? <T s={13} c={C.soft}>{t.lessonCount(day.lessons.length)}</T> : null}
               </View>
+              <Notes lines={day.notes} />
               {day.lessons.map((lesson) => (
                 <LessonCard key={lesson.id} lesson={lesson} colors={colors(lesson)} showSite={both}
                   past={!!lesson.start && (lesson.end ? Date.parse(lesson.end) : Date.parse(lesson.start) + STARTED_MINUTES * 60_000) <= now} />
               ))}
             </View>
           ))}
-          {!listed.length ? (
-            <View style={{ borderRadius: 18, backgroundColor: C.card, padding: 26, marginTop: 14, alignItems: 'center' }}><T w={700} s={17}>{t.weekEmpty}</T></View>
-          ) : null}
         </View>
       ) : <>
       <View style={{ flexGrow: 1, margin: 10, marginTop: 14, backgroundColor: C.card, borderRadius: 20, padding: 8, paddingTop: 12 }}>
@@ -302,7 +313,7 @@ export function WeekScreen({ t, state, now, refreshing, onRefresh }: Common) {
             );
           })}
         </View>
-        {times.length ? times.map((time) => (
+        {times.map((time) => (
           <View key={time} style={{ flexGrow: 1, flexDirection: 'row', gap: 4, minHeight: 62, borderTopWidth: 1, borderTopColor: C.line, paddingTop: 5, marginTop: 5 }}>
             <T w={600} s={12} c={C.soft} style={{ width: 38 }}>{time}</T>
             {days.map((day) => (
@@ -319,7 +330,7 @@ export function WeekScreen({ t, state, now, refreshing, onRefresh }: Common) {
               </View>
             ))}
           </View>
-        )) : <View style={{ flex: 1, minHeight: 200, alignItems: 'center', justifyContent: 'center' }}><T w={700} s={17}>{t.weekEmpty}</T></View>}
+        ))}
       </View>
       {chosen ? (
         <View style={{ marginHorizontal: PAD, borderRadius: 16, padding: 14, backgroundColor: colors(chosen.lesson)[0] }}>
@@ -328,6 +339,7 @@ export function WeekScreen({ t, state, now, refreshing, onRefresh }: Common) {
           <T s={14} c={colors(chosen.lesson)[1]}>{[chosen.lesson.teacher, siteName(chosen.lesson.site, t)].filter(Boolean).join(', ')}</T>
         </View>
       ) : times.length ? <T s={13} c={C.soft} style={{ paddingHorizontal: PAD }}>{t.weekHint}</T> : null}
+      <View style={{ paddingHorizontal: PAD, paddingTop: 10 }}><Notes lines={summary} /></View>
       </>}
     </ScrollView>
   );

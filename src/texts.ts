@@ -43,7 +43,7 @@ const uz = {
   left: (h: number, m: number) => (h ? { big: `${h}:${String(m).padStart(2, '0')}`, small: 'soat qoldi' } : { big: String(m), small: 'daqiqa qoldi' }),
   ago: (m: number) => ({ big: String(m), small: 'daqiqa oldin' }),
   openSite: 'Darsni saytda ochish',
-  noNext: 'Yaqin ikki haftada dars topilmadi',
+  noNext: 'Yuklangan jadvalda keyingi dars topilmadi',
   noLessons: 'Bu kuni dars yo‘q', noLessonsText: 'Pastga tortsangiz, sayt qayta tekshiriladi.',
   noData: 'Bu kun haqida ma’lumot hali yo‘q',
 
@@ -55,14 +55,14 @@ const uz = {
     ['my-mail-messages', 'E’lonlar', 'news'], ['excuses', 'Sababli ariza', 'pen'],
   ] as [string, string, 'week' | 'video' | 'book' | 'news' | 'pen'][],
   hintStarted: 'Jadvaldagi vaqtda', hintBefore: (m: number) => `${m} daqiqa oldin`, hintChanges: 'Sayt tekshirilganda bilinadi', hintMorning: 'Shu kungi darslar',
-  weekEmpty: 'Bu haftada dars yo‘q', weekHint: 'Batafsil ko‘rish uchun darsni bosing.',
+  weekNoData: 'Haftalik jadval hali olinmadi', weekEmpty: 'Bu haftada dars yo‘q', weekHint: 'Batafsil ko‘rish uchun darsni bosing.',
 
   changeMoved: (n: string, a: string, b: string) => `${n} ${a} dan ${b} ga ko‘chdi`,
   changeReplaced: (n: string, t: string, a: string) => `${t}: ${a} o‘rniga ${n}`,
   changeTeacher: (n: string, t: string, a: string, b: string) => `${n}, ${t}: ustoz ${a} o‘rniga ${b}`,
   changeAdded: (n: string, t: string) => `${n} qo‘shildi, ${t}`,
   changeRemoved: (n: string, t: string) => `${n} olib tashlandi, ${t}`,
-  changeHoliday: (n: string) => n || 'Dam olish kuni',
+  changeHoliday: (n: string) => !n || n === 'Выходной' ? 'Dam olish kuni' : n,
 
   resultsTitle: 'Natijalar', tabPractical: 'Amaliy darslar', tabExams: 'Imtihonlar',
   attendance: 'semestr davomati', toPass: 'dars topshirish qoldi', until: (d: string) => `${d}gacha topshirish kerak`,
@@ -164,7 +164,7 @@ const ru: typeof uz = {
   left: (h, m) => (h ? { big: `${h}:${String(m).padStart(2, '0')}`, small: 'ч осталось' } : { big: String(m), small: 'мин осталось' }),
   ago: (m) => ({ big: String(m), small: 'мин назад' }),
   openSite: 'Открыть занятие на сайте',
-  noNext: 'На ближайшие две недели занятий нет',
+  noNext: 'В загруженном расписании нет предстоящих занятий',
   noLessons: 'В этот день занятий нет', noLessonsText: 'Потяните вниз, чтобы проверить сайт ещё раз.',
   noData: 'Данных об этом дне пока нет',
 
@@ -176,14 +176,14 @@ const ru: typeof uz = {
     ['my-mail-messages', 'Объявления', 'news'], ['excuses', 'Уважительная причина', 'pen'],
   ],
   hintStarted: 'В указанное время', hintBefore: (m) => `За ${m} минут`, hintChanges: 'После проверки сайта', hintMorning: 'Занятия на этот день',
-  weekEmpty: 'На этой неделе занятий нет', weekHint: 'Нажмите на занятие, чтобы увидеть подробности.',
+  weekNoData: 'Расписание на неделю пока не получено', weekEmpty: 'На этой неделе занятий нет', weekHint: 'Нажмите на занятие, чтобы увидеть подробности.',
 
   changeMoved: (n, a, b) => `${n}: перенос с ${a} на ${b}`,
   changeReplaced: (n, t, a) => `${t}: ${n} вместо ${a}`,
   changeTeacher: (n, t, a, b) => `${n}, ${t}: преподаватель ${b} вместо ${a}`,
   changeAdded: (n, t) => `${n}: добавлено, ${t}`,
   changeRemoved: (n, t) => `${n}: отменено, ${t}`,
-  changeHoliday: (n) => n || 'Выходной',
+  changeHoliday: (n) => !n || n === 'Dam olish kuni' ? 'Выходной' : n,
 
   resultsTitle: 'Результаты', tabPractical: 'Практические', tabExams: 'Экзамены',
   attendance: 'посещаемость', toPass: 'занятий осталось сдать', until: (d) => `Сдать до ${d}`,

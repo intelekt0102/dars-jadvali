@@ -83,7 +83,7 @@ export function focusLesson(days: Day[], now: number): { lesson: Lesson & { star
 
 export function changeLines(change: Change, t: Texts): string[] {
   return [
-    ...(change.holiday !== null ? [t.changeHoliday(change.holiday)] : []),
+    ...(change.holiday !== null ? [t.siteUz + " · " + t.changeHoliday(change.holiday)] : []),
     ...change.moved.map((item) => t.changeMoved(item.title, item.from, item.time)),
     ...(change.changed ?? []).map((item) => (item.teacher
       ? t.changeTeacher(item.title, item.time, item.from, item.teacher) : t.changeReplaced(item.title, item.time, item.from))),
