@@ -49,7 +49,7 @@ export function demoState(now: number, lang: Lang): State {
   };
 }
 
-export function demoResults(now: number): Results {
+export function demoResults(now: number, lang: Lang = 'uz'): Results {
   const today = dayKey(now);
   const subject = (name: string, target: number, done: number) => ({ name, target, done, need: Math.max(0, target - done), left: 4, next: '' });
   const dotted = (key: string) => key.split('-').reverse().join('.');
@@ -61,9 +61,9 @@ export function demoResults(now: number): Results {
       subjects: [subject('Aqiyda', 4, 3), subject('Fiqh', 2, 2), subject('Arab tili', 6, 4), subject('Tajvid', 4, 2), subject('Hadis', 3, 3)],
     },
     exams: [{
-      name: 'Oraliq nazorat',
+      name: lang === 'ru' ? 'Промежуточный контроль' : 'Oraliq nazorat',
       items: [['Aqiyda', '88 / 100', '80'], ['Rus tili', '91 / 100', '80'], ['Hadis', '71 / 100', '70'], ['Fiqh', '43 / 50', '40']]
-        .map(([name, score, need]) => ({ name, score, need, date: '', state: 'O‘tdi' })),
+        .map(([name, score, need]) => ({ name, score, need, date: '', state: lang === 'ru' ? 'Сдано' : 'O‘tdi' })),
     }],
     deadlines: [{ control: '2', kind: 'test', from: shiftDay(today, 34), to: shiftDay(today, 35) }],
     updated: new Date(now).toISOString(),

@@ -6,7 +6,7 @@ import { Onest_800ExtraBold } from '@expo-google-fonts/onest/800ExtraBold';
 import { useFonts } from 'expo-font';
 import { StatusBar } from 'expo-status-bar';
 import React, { useCallback, useEffect, useRef, useState } from 'react';
-import { Alert, AppState, BackHandler, Linking, Platform, Pressable, View } from 'react-native';
+import { Alert, AppState, BackHandler, Linking, Platform, Pressable, useWindowDimensions, View } from 'react-native';
 import { SafeAreaProvider, SafeAreaView } from 'react-native-safe-area-context';
 
 import { writes } from './src/session';
@@ -52,6 +52,8 @@ export default function App() {
   const [now, setNow] = useState(Date.now());
 
   const t = TEXTS[lang];
+  const { width } = useWindowDimensions();
+  const compact = width < 380;
   const live = useRef({ demo, lang, signedIn: false, syncing: false, last: 0, closing: false, loggingIn: false, resultId: 0, get session() { return writes.current; } });
   live.current.demo = demo;
   live.current.lang = lang;
@@ -142,7 +144,7 @@ export default function App() {
   }, [accept, leave]);
 
   const loadResults = useCallback(async (force: boolean) => {
-    if (live.current.demo) { setResults(demoResults(Date.now())); return; }
+    if (live.current.demo) { setResults(demoResults(Date.now(), live.current.lang)); return; }
 
     if (live.current.closing) return;
     const session = live.current.session;
@@ -392,6 +394,7 @@ export default function App() {
     setTasks(next);
     await replan().catch(() => info(lang === 'uz' ? 'Eslatma rejalashtirilmadi' : 'Не удалось настроить напоминание'));
   };
+  const exitDemo = () => tasks.length ? confirm(t.demoExit, t.demoExitText, () => leave(null)) : leave(null);
   const logout = () => {
     const session = live.current.session;
     const finish = async (erase: boolean) => {
@@ -418,7 +421,7 @@ export default function App() {
       <SafeAreaView style={{ flex: 1, backgroundColor: premiumOpen ? C.deep : full ? '#FFFFFF' : C.ground }} edges={['top', 'left', 'right']}>
         {full ? (
           <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
-            <LoginScreen key={adding ?? 'first'} t={t} adding={adding} relogin={!!state?.sites.some((site) => site.site === adding)} busy={busy} error={loginError} onLogin={login} onDemo={startDemo} onBack={() => { if (live.current.loggingIn) return; setAdding(null); setLoginError(null); }} onLang={toggleLang} />
+            <LoginScreen key={adding ?? 'first'} t={t} adding={adding} relogin={!!state?.sites.some((site) => site.site === adding)} busy={busy} error={loginError} clearError={() => setLoginError(null)} onLogin={login} onDemo={startDemo} onBack={() => { if (live.current.loggingIn) return; setAdding(null); setLoginError(null); }} onLang={toggleLang} />
           </SafeAreaView>
         ) : premiumOpen ? (
           <SafeAreaView edges={['bottom']} style={{ flex: 1 }}>
@@ -436,10 +439,10 @@ export default function App() {
         ) : (
           <>
             <View style={{ flex: 1 }}>
-              {tab === 'today' && common ? <TodayScreen {...common} summary={<Summary {...{tasks, now, lang}} open={() => setTab('list')} />} offline={offline} demo={demo} onExitDemo={() => tasks.length ? confirm(t.demoExit, t.demoExitText, () => leave(null)) : leave(null)} onRelogin={(site) => { setLoginError(null); setAdding(site); }} /> : null}
-              {tab === 'list' ? <Planner {...{tasks, now, lang, state, allowed, storageError}} save={saveTasks} allow={allow} /> : null}
+              {tab === 'today' && common ? <TodayScreen {...common} summary={<Summary {...{tasks, now, lang}} open={() => setTab('list')} />} offline={offline} demo={demo} onExitDemo={exitDemo} onRelogin={(site) => { setLoginError(null); setAdding(site); }} /> : null}
+              {tab === 'list' ? <Planner {...{tasks, now, lang, state, allowed, storageError, demo}} save={saveTasks} allow={allow} /> : null}
               {tab === 'week' && common ? <WeekScreen {...common} /> : null}
-              {tab === 'results' ? <ResultsScreen t={t} lang={lang} state={state} now={now} results={results} busy={resultsBusy} error={resultsError} onRefresh={() => loadResults(true)} onPremium={() => setPremiumOpen(true)} /> : null}
+              {tab === 'results' ? <ResultsScreen demo={demo} t={t} lang={lang} state={state} now={now} results={results} busy={resultsBusy} error={resultsError} onRefresh={() => loadResults(true)} onPremium={() => setPremiumOpen(true)} /> : null}
               {tab === 'settings' ? (
                 <SettingsScreen
                   t={t} state={state} now={now} settings={settings} allowed={allowed} demo={demo}
@@ -473,7 +476,7 @@ export default function App() {
                     } catch (error) { info(t.errors[codeOf(error)] ?? t.errors.other); }
                   })}
                   onLang={toggleLang}
-                  onLogout={logout}
+                  onLogout={demo ? exitDemo : logout}
                   onDelete={() => confirm(t.deleteAccount, t.deleteText, async () => {
                     // Serverda o'chmagan bo'lsa, «o'chirildi» deb ko'rsatilmaydi
                     try { await api.removeAccount(); await leave(null, true); } catch (error) { info(t.errors[codeOf(error)] ?? t.errors.other); }
@@ -482,14 +485,14 @@ export default function App() {
               ) : null}
             </View>
             <SafeAreaView edges={['bottom']} style={{ backgroundColor: C.card, borderTopWidth: 1, borderTopColor: '#DEE4E9' }}>
-              <View accessibilityRole="tablist" style={{ flexDirection: 'row', paddingHorizontal: 8, paddingVertical: 6 }}>
+              <View accessibilityRole="tablist" style={{ flexDirection: 'row', paddingHorizontal: compact ? 2 : 8, paddingVertical: 6 }}>
                 {tabs.map(([key, title]) => {
                   const on = key === tab;
                   return (
-                    <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: on }} onPress={() => setTab(key)} style={{ flex: 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
+                    <Pressable key={key} accessibilityRole="tab" accessibilityState={{ selected: on }} accessibilityLabel={title} onPress={() => setTab(key)} style={{ flex: compact && (key === 'settings' || key === 'results') ? 1.45 : 1, minHeight: 50, alignItems: 'center', justifyContent: 'center', gap: 2 }}>
                       {key === 'settings' && (state.messages?.unread || state.admin?.waiting) ? <View style={{ position: 'absolute', top: 5, right: '30%', width: 9, height: 9, borderRadius: 5, backgroundColor: C.red }} /> : null}
                       <Icon name={key} color={on ? C.green : C.soft} width={on ? 2.3 : 2} />
-                      <T w={on ? 700 : 600} s={12} adjustsFontSizeToFit c={on ? C.green : C.soft} numberOfLines={1}>{title}</T>
+                      <T w={on ? 700 : 600} s={compact ? 11 : 12} adjustsFontSizeToFit c={on ? C.green : C.soft} numberOfLines={1}>{title}</T>
                     </Pressable>
                   );
                 })}

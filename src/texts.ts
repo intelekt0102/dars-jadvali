@@ -35,7 +35,7 @@ const uz = {
   } as Record<string, string>,
 
   updatedAt: (t: string) => `${t} da yangilandi`, updating: 'Yangilanmoqda…', offlineSaved: 'Internet yo‘q, saqlangan jadval',
-  demo: 'Namuna: darslar haqiqiy emas', demoExit: 'Hisobga kirish',
+  sample: 'Namuna', demo: 'Namuna: darslar haqiqiy emas', demoExit: 'Hisobga kirish',
   problemPassword: (s: string) => `${s}: parol o‘zgargan, jadval yangilanmayapti. Qayta kirish uchun bosing.`,
   problemDown: (s: string, t: string) => `${s} javob bermayapti. ${t} dagi jadval ko‘rsatilgan.`,
 
@@ -55,7 +55,7 @@ const uz = {
     ['my-mail-messages', 'E’lonlar', 'news'], ['excuses', 'Sababli ariza', 'pen'],
   ] as [string, string, 'week' | 'video' | 'book' | 'news' | 'pen'][],
   hintStarted: 'Jadvaldagi vaqtda', hintBefore: (m: number) => `${m} daqiqa oldin`, hintChanges: 'Sayt tekshirilganda bilinadi', hintMorning: 'Shu kungi darslar',
-  weekNoData: 'Haftalik jadval hali olinmadi', weekEmpty: 'Bu haftada dars yo‘q', weekHint: 'Batafsil ko‘rish uchun darsni bosing.',
+  weekNoData: 'Haftalik jadval hali olinmadi', weekEmpty: 'Bu haftada dars yo‘q', weekHint: 'Boshqa kunlarni ko‘rish uchun jadvalni yon tomonga suring. Tafsilotlar uchun darsni bosing.',
 
   changeMoved: (n: string, a: string, b: string) => `${n} ${a} dan ${b} ga ko‘chdi`,
   changeReplaced: (n: string, t: string, a: string) => `${t}: ${a} o‘rniga ${n}`,
@@ -159,7 +159,7 @@ const ru: typeof uz = {
   },
 
   updatedAt: (t) => `Обновлено в ${t}`, updating: 'Обновляется…', offlineSaved: 'Нет интернета, сохранённое расписание',
-  demo: 'Пример: занятия не настоящие', demoExit: 'Войти',
+  sample: 'Пример', demo: 'Пример: занятия не настоящие', demoExit: 'Войти',
   problemPassword: (s) => `${s}: пароль изменился, расписание не обновляется. Нажмите, чтобы войти снова.`,
   problemDown: (s, t) => `${s} не отвечает. Показано расписание на ${t}.`,
 
@@ -179,7 +179,7 @@ const ru: typeof uz = {
     ['my-mail-messages', 'Объявления', 'news'], ['excuses', 'Уважительная причина', 'pen'],
   ],
   hintStarted: 'В указанное время', hintBefore: (m) => `За ${m} минут`, hintChanges: 'После проверки сайта', hintMorning: 'Занятия на этот день',
-  weekNoData: 'Расписание на неделю пока не получено', weekEmpty: 'На этой неделе занятий нет', weekHint: 'Нажмите на занятие, чтобы увидеть подробности.',
+  weekNoData: 'Расписание на неделю пока не получено', weekEmpty: 'На этой неделе занятий нет', weekHint: 'Листайте расписание вбок, чтобы увидеть другие дни. Нажмите на занятие для подробностей.',
 
   changeMoved: (n, a, b) => `${n}: перенос с ${a} на ${b}`,
   changeReplaced: (n, t, a) => `${t}: ${n} вместо ${a}`,

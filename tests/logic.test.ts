@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 
-import { demoState } from '../src/demo';
+import { demoResults, demoState } from '../src/demo';
 import { changeText, dayKey, daysBetween, focusLesson, mondayOf, planReminders, rangeText, weekday } from '../src/logic';
 import { TEXTS } from '../src/texts';
 import type { State } from '../src/types';
@@ -75,4 +75,12 @@ test('Dars boshlanishi bilan holat almashadi va birinchi daqiqada nol yozilmaydi
   assert.deepEqual(TEXTS.uz.ago(0), { big: 'Hozirgina', small: 'boshlandi' });
   assert.deepEqual(TEXTS.ru.ago(0), { big: 'Только что', small: 'началось' });
   assert.equal(TEXTS.uz.ago(1).big, '1');
+});
+
+test('sample exam headings and statuses use the selected language', () => {
+  for (const [lang, name, state] of [['uz', 'Oraliq nazorat', 'O‘tdi'], ['ru', 'Промежуточный контроль', 'Сдано']] as const) {
+    const exam = demoResults(now, lang).exams?.[0];
+    assert.equal(exam?.name, name);
+    assert.equal(exam?.items[0].state, state);
+  }
 });

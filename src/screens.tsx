@@ -61,15 +61,19 @@ function LessonCard({ lesson, colors, showSite, past }: { lesson: Lesson; colors
 
 // ---------- 1. Kirish ----------
 
-export function LoginScreen({ t, adding, relogin, busy, error, onLogin, onDemo, onBack, onLang }: {
+export function LoginScreen({ t, adding, relogin, busy, error, clearError, onLogin, onDemo, onBack, onLang }: {
   t: Texts; adding: Site | null; relogin: boolean; busy: boolean; error: string | null;
-  onLogin: (site: Site, username: string, password: string) => void; onDemo: () => void; onBack: () => void; onLang: () => void;
+  clearError: () => void; onLogin: (site: Site, username: string, password: string) => void; onDemo: () => void; onBack: () => void; onLang: () => void;
 }) {
   const [chosen, setChosen] = useState<Site>('uz');
   const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [visible, setVisible] = useState(false);
   const site = adding ?? chosen;
+  const edit = (set: (value: string) => void) => (value: string) => {
+    set(value);
+    if (error) clearError();
+  };
   const input = { height: 52, borderWidth: 1.5, borderColor: '#8E9BA7', borderRadius: 14, paddingHorizontal: 16, fontFamily: 'Onest_500Medium', fontSize: 16, color: C.ink, backgroundColor: '#FFFFFF' } as const;
 
   return (
@@ -87,14 +91,21 @@ export function LoginScreen({ t, adding, relogin, busy, error, onLogin, onDemo, 
         {adding ? null : <T s={16} c="#435163" style={{ marginTop: 10 }}>{t.loginText}</T>}
         <View style={{ marginTop: 22 }}>
           {adding ? <T w={700} s={16}>{siteName(adding, t)}</T>
-            : <Segments<Site> items={[['uz', t.siteUz], ['ru', t.siteRu]]} value={chosen} onChange={setChosen} />}
+            : <Segments<Site> items={[['uz', t.siteUz], ['ru', t.siteRu]]} value={chosen} onChange={(next) => {
+                if (next === chosen || busy) return;
+                setChosen(next);
+                setUsername('');
+                setPassword('');
+                setVisible(false);
+                clearError();
+              }} />}
           <T s={14} c={C.soft} style={{ marginTop: 8 }}>{site === 'uz' ? 'uz.do-kazankiu.ru' : 'do-kazankiu.ru'}</T>
         </View>
 
         <T w={600} s={14} style={{ marginTop: 18, marginBottom: 7 }}>{site === 'uz' ? t.email : t.login}</T>
         <TextInput
           accessibilityLabel={site === 'uz' ? t.email : t.login}
-          value={username} onChangeText={setUsername} placeholder={site === 'uz' ? 'email@gmail.com' : t.loginHint} placeholderTextColor="#66727F"
+          key={site + '-user'} editable={!busy} value={username} onChangeText={edit(setUsername)} placeholder={site === 'uz' ? 'email@gmail.com' : t.loginHint} placeholderTextColor="#66727F"
           autoCapitalize="none" autoCorrect={false} autoComplete="username" keyboardType={site === 'uz' ? 'email-address' : 'default'} style={input}
         />
         <View style={{ flexDirection: 'row', justifyContent: 'space-between', alignItems: 'center', marginTop: 8 }}>
@@ -105,7 +116,7 @@ export function LoginScreen({ t, adding, relogin, busy, error, onLogin, onDemo, 
         </View>
         <TextInput
           accessibilityLabel={t.password}
-          value={password} onChangeText={setPassword} placeholder={t.passwordHint} placeholderTextColor="#66727F" secureTextEntry={!visible}
+          key={site + '-password'} editable={!busy} value={password} onChangeText={edit(setPassword)} placeholder={t.passwordHint} placeholderTextColor="#66727F" secureTextEntry={!visible}
           autoCapitalize="none" autoCorrect={false} autoComplete="current-password" style={input} onSubmitEditing={() => onLogin(site, username, password)}
         />
         {error ? <T w={600} s={14} c={C.red} accessibilityLiveRegion="polite" style={{ marginTop: 12 }}>{t.errors[error] ?? t.errors.other}</T> : null}
@@ -177,7 +188,7 @@ export function TodayScreen({ summary, t, lang, state, now, refreshing, offline,
         </Pressable>
       ))}
 
-      <View style={{ marginHorizontal: PAD, marginTop: 14, borderRadius: 22, backgroundColor: C.deep, padding: 18, overflow: 'hidden', minHeight: focus ? 170 : 0 }}>
+      {selected === today ? <View style={{ marginHorizontal: PAD, marginTop: 14, borderRadius: 22, backgroundColor: C.deep, padding: 18, overflow: 'hidden', minHeight: focus ? 170 : 0 }}>
         {focus ? <>
           <NightScene />
           <View style={{ marginHorizontal: -18, marginTop: -18, marginBottom: 10, paddingHorizontal: 16, paddingVertical: 10,
@@ -195,7 +206,7 @@ export function TodayScreen({ summary, t, lang, state, now, refreshing, offline,
           </View>
           <Button title={t.openSite} bg={focus.started ? '#FFCB66' : '#FFFFFF'} fg={focus.started ? '#482700' : C.deep} height={44} size={14} style={{ alignSelf: 'flex-start', marginTop: 12 }} onPress={() => openSite(state, focus.lesson, lang)} />
         </> : <T w={600} s={16} c="#FFFFFF">{t.noNext}</T>}
-      </View>
+      </View> : null}
 
       {summary}
       <View style={{ flexDirection: 'row', gap: 4, paddingHorizontal: 16, paddingTop: 16 }}>
@@ -228,7 +239,7 @@ export function TodayScreen({ summary, t, lang, state, now, refreshing, offline,
           <LessonCard key={lesson.id} lesson={lesson} colors={colors(lesson)} showSite={state.sites.length > 1}
             past={!!lesson.start && Date.parse(lesson.start) <= now && focus?.lesson.id !== lesson.id} />
         ))}
-        {!day?.lessons.length ? (
+        {!demo && !day?.lessons.length ? (
           <View style={{ alignItems: 'center', paddingHorizontal: 8 }}>
             <T s={14} c={C.soft} style={{ textAlign: 'center', marginTop: 2 }}>{t.noLessonsText}</T>
           </View>
@@ -309,7 +320,16 @@ export function WeekScreen({ t, state, now, refreshing, onRefresh }: Common) {
           ))}
         </View>
       ) : <>
-      <View style={{ flexGrow: 1, margin: 10, marginTop: 14, backgroundColor: C.card, borderRadius: 20, padding: 8, paddingTop: 12 }}>
+      {chosen ? (
+        <View style={{ marginHorizontal: PAD, marginTop: 10, borderRadius: 16, padding: 14, backgroundColor: colors(chosen.lesson)[0] }}>
+          <T s={13} c={colors(chosen.lesson)[1]}>{`${t.days[weekday(chosen.date)]}, ${dateText(chosen.date, t)}, ${chosen.lesson.time}`}</T>
+          <T w={700} s={17} c={colors(chosen.lesson)[1]}>{chosen.lesson.title}</T>
+          <T s={14} c={colors(chosen.lesson)[1]}>{[chosen.lesson.teacher, siteName(chosen.lesson.site, t)].filter(Boolean).join(', ')}</T>
+        </View>
+      ) : times.length ? <T s={13} c={C.soft} style={{ paddingHorizontal: PAD, paddingTop: 10 }}>{t.weekHint}</T> : null}
+      <ScrollView horizontal showsHorizontalScrollIndicator style={{ margin: 10, marginTop: 14, borderRadius: 20, backgroundColor: C.card }}
+        contentContainerStyle={{ flexGrow: 1 }}>
+      <View style={{ flexGrow: 1, minWidth: 58 + days.length * 60, padding: 8, paddingTop: 12 }}>
         <View style={{ flexDirection: 'row', gap: 4 }}>
           <View style={{ width: 38 }} />
           {days.map((day, index) => {
@@ -329,8 +349,9 @@ export function WeekScreen({ t, state, now, refreshing, onRefresh }: Common) {
                 {day.lessons.filter((lesson) => lesson.time === time).map((lesson) => {
                   const [bg, fg] = colors(lesson);
                   return (
-                    <Pressable key={lesson.id} accessibilityRole="button" accessibilityLabel={`${time}, ${lesson.title}`} onPress={() => setChosen({ id: lesson.id, date: day.date })}
-                      style={{ flex: 1, borderRadius: 9, backgroundColor: bg, paddingHorizontal: 4, paddingVertical: 5, borderWidth: 1.5, borderColor: chosen?.lesson.id === lesson.id ? fg : bg }}>
+                    <Pressable key={lesson.id} accessibilityRole="button" accessibilityState={{ selected: chosen?.lesson.id === lesson.id }} accessibilityLabel={`${t.days[weekday(day.date)]}, ${time}, ${lesson.title}, ${siteName(lesson.site, t)}`} onPress={() => setChosen({ id: lesson.id, date: day.date })}
+                      style={{ flex: 1, borderRadius: 9, backgroundColor: bg, paddingHorizontal: 2, paddingVertical: 5, borderWidth: 1.5, borderColor: chosen?.lesson.id === lesson.id ? fg : bg }}>
+                      <T s={11} c={fg}>{time}</T>
                       <T w={700} s={11} c={fg} numberOfLines={3}>{lesson.course || lesson.title}</T>
                     </Pressable>
                   );
@@ -340,13 +361,7 @@ export function WeekScreen({ t, state, now, refreshing, onRefresh }: Common) {
           </View>
         ))}
       </View>
-      {chosen ? (
-        <View style={{ marginHorizontal: PAD, borderRadius: 16, padding: 14, backgroundColor: colors(chosen.lesson)[0] }}>
-          <T s={13} c={colors(chosen.lesson)[1]}>{`${t.days[weekday(chosen.date)]}, ${dateText(chosen.date, t)}, ${chosen.lesson.time}`}</T>
-          <T w={700} s={17} c={colors(chosen.lesson)[1]}>{chosen.lesson.title}</T>
-          <T s={14} c={colors(chosen.lesson)[1]}>{[chosen.lesson.teacher, siteName(chosen.lesson.site, t)].filter(Boolean).join(', ')}</T>
-        </View>
-      ) : times.length ? <T s={13} c={C.soft} style={{ paddingHorizontal: PAD }}>{t.weekHint}</T> : null}
+      </ScrollView>
       <View style={{ paddingHorizontal: PAD, paddingTop: 10 }}><Notes lines={summary} /></View>
       </>}
     </ScrollView>
@@ -355,8 +370,8 @@ export function WeekScreen({ t, state, now, refreshing, onRefresh }: Common) {
 
 // ---------- 4. Natijalar ----------
 
-export function ResultsScreen({ t, lang, state, now, results, busy, error, onRefresh, onPremium }: {
-  t: Texts; lang: Lang; state: State; now: number; results: Results | null; busy: boolean; error: string | null; onRefresh: () => void; onPremium: () => void;
+export function ResultsScreen({ demo, t, lang, state, now, results, busy, error, onRefresh, onPremium }: {
+  demo: boolean; t: Texts; lang: Lang; state: State; now: number; results: Results | null; busy: boolean; error: string | null; onRefresh: () => void; onPremium: () => void;
 }) {
   const [tab, setTab] = useState<'practical' | 'exams'>('practical');
   const today = dayKey(now);
@@ -437,7 +452,7 @@ export function ResultsScreen({ t, lang, state, now, results, busy, error, onRef
               <Icon name="globe" color={C.deep} size={17} />
               <T w={700} s={14} c={C.deep} style={{ flexShrink: 1 }}>{t.siteUz}</T>
             </View>
-            {showUpdate ? <T s={13} c={C.soft}>{busy ? t.updating : t.updatedAt(clock(showUpdate.updated))}</T> : null}
+            {demo ? <T w={700} s={13} c={C.green}>{t.sample}</T> : showUpdate ? <T s={13} c={C.soft}>{busy ? t.updating : t.updatedAt(clock(showUpdate.updated))}</T> : null}
           </View>
           <Segments<'practical' | 'exams'> items={[['practical', t.tabPractical], ['exams', t.tabExams]]} value={tab} onChange={setTab} />
         </> : null}
@@ -573,13 +588,13 @@ export function SettingsScreen({ t, state, now, settings, allowed, demo, onSetti
             return (
               <View key={site} style={[styles.row, styles.divider]}>
                 <Icon name="globe" color={C.green} size={22} />
-                <View style={{ flex: 1, paddingVertical: 8 }}><T w={600} s={15}>{siteName(site, t)}</T>{info ? <T s={13} c={C.soft}>{info.group || t.connected}</T> : null}</View>
+                <View style={{ flex: 1, paddingVertical: 8 }}><T w={600} s={15}>{siteName(site, t)}</T>{info ? <T s={13} c={C.soft}>{demo ? t.sample : info.group || t.connected}</T> : null}</View>
                 {demo ? null : info ? (state.sites.length > 1 ? link(t.disconnect, () => onDisconnect(site), C.soft) : null) : link(t.connect, () => onConnect(site))}
               </View>
             );
           })}
-          <View style={[styles.row, !demo && styles.divider]}><Icon name="letters" color={C.green} size={22} /><T w={600} s={15} style={{ flex: 1 }}>{t.language}</T>{link(t.languageName, onLang)}</View>
-          {demo ? null : <>
+          <View style={[styles.row, styles.divider]}><Icon name="letters" color={C.green} size={22} /><T w={600} s={15} style={{ flex: 1 }}>{t.language}</T>{link(t.languageName, onLang)}</View>
+          {demo ? link(t.demoExit, onLogout) : <>
             <View style={styles.divider}>{link(state.sites.length > 1 ? t.logoutAll : t.logout, onLogout, C.ink)}</View>
             {link(t.deleteAccount, onDelete, C.red)}
           </>}

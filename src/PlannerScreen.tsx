@@ -32,8 +32,8 @@ export function Summary({tasks, now, lang, open}: Props & {open:()=>void}) {
   </Pressable>;
 }
 
-export function Planner({tasks, now, lang, state, save, allowed, allow, storageError}: Props & {
-  state:State; save:(items:Task[])=>Promise<void>; allowed:boolean; allow:()=>void; storageError:boolean;
+export function Planner({tasks, now, lang, state, save, allowed, allow, storageError, demo}: Props & {
+  demo:boolean; state:State; save:(items:Task[])=>Promise<void>; allowed:boolean; allow:()=>void; storageError:boolean;
 }) {
   const tr = (uz:string, ru:string) => lang==='uz' ? uz : ru;
   const t = TEXTS[lang];
@@ -117,14 +117,14 @@ export function Planner({tasks, now, lang, state, save, allowed, allow, storageE
           <Icon name={x.lead!==null && !x.done && due(x)-x.lead*60000>now && allowed?'bell':'right'} size={17} color={C.soft}/>
         </View>;
       })}
-      <T s={13} c={C.soft}>{tr('Shaxsiy reja faqat shu telefonda saqlanadi. Hisobdan chiqishda uni saqlash yoki o‘chirishni tanlaysiz.','Личный план хранится на этом устройстве. При выходе из аккаунта вы выберете, сохранить его или удалить.')}</T>
+      <T s={13} c={C.soft}>{demo ? t.demoExitText : tr('Shaxsiy reja faqat shu telefonda saqlanadi. Hisobdan chiqishda uni saqlash yoki o‘chirishni tanlaysiz.','Личный план хранится на этом устройстве. При выходе из аккаунта вы выберете, сохранить его или удалить.')}</T>
     </ScrollView>
     {draft && <Modal visible animationType="slide" onRequestClose={()=>{if(!busy) edit(null);}}>
       <SafeAreaView style={{flex:1,backgroundColor:C.ground}}>
         <KeyboardAvoidingView style={{flex:1}} behavior={Platform.OS==='ios'?'padding':'height'}>
           <ScrollView keyboardShouldPersistTaps="handled" contentContainerStyle={{padding:20,gap:12}}>
             <View style={styles.row}>
-              <T w={800} s={22}>{existing?tr('Tahrirlash','Изменить'):tr('Yangi vazifa','Новая задача')}</T>
+              <T w={800} s={22} style={{flexShrink:1}}>{existing?tr('Tahrirlash','Изменить'):tr('Yangi vazifa','Новая задача')}</T>
               <Button title={cancel} fg={C.green} bg="transparent" height={44} size={14} busy={busy} onPress={()=>edit(null)}/>
             </View>
             <Segments<Task['kind']> items={[['work',labels.work],['test',labels.test],['exam',labels.exam]]} value={draft.kind} onChange={kind=>patch({kind})}/>
@@ -141,9 +141,9 @@ export function Planner({tasks, now, lang, state, save, allowed, allow, storageE
               </View>:<Pressable key={i} accessibilityRole="button" accessibilityLabel={i<0?tr('Oldingi kun','Предыдущий день'):tr('Keyingi kun','Следующий день')} style={{padding:12}} onPress={()=>patch({date:shiftDay(draft.date,i)})}><Icon name={i<0?'left':'right'}/></Pressable>)}
             </View>
             <View style={row}>
-              <TextInput style={[input,{flex:1,textAlign:'center'}]} accessibilityLabel={time} value={draft.time} selectTextOnFocus maxLength={5} keyboardType="numbers-and-punctuation" onChangeText={v=>patch({time:/^\d{4}$/.test(v)?v.slice(0,2)+':'+v.slice(2):v})}/>
+              <TextInput style={[input,{flex:1,minWidth:0,textAlign:'center'}]} accessibilityLabel={time} value={draft.time} selectTextOnFocus maxLength={5} keyboardType="numbers-and-punctuation" onChangeText={v=>patch({time:/^\d{4}$/.test(v)?v.slice(0,2)+':'+v.slice(2):v})}/>
               <Button title={t.today} height={46} size={14} bg={C.idle} fg={C.deep} onPress={()=>patch({date:today})}/>
-              <Button title="+7" height={46} bg={C.mint} fg={C.deep} onPress={()=>patch({date:shiftDay(draft.date,7)})}/>
+              <Button title={tr('+7 kun','+7 дн.')} height={46} size={14} bg={C.mint} fg={C.deep} onPress={()=>patch({date:shiftDay(draft.date,7)})}/>
             </View>
             {Platform.OS!=='web' && <>
               <T w={700}>{tr('Oldindan eslatish','Напомнить заранее')}</T>
