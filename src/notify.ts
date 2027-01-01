@@ -178,14 +178,18 @@ export function whenPulled(listener: typeof onState) {
 }
 
 /** Saytga bormaydi: serverdagi tayyor holatni oladi, xabarlarni ko'rsatadi va eslatmalarni qayta rejalashtiradi. */
-function pull(): Promise<void> {
+function pull(deadline?: number): Promise<void> {
   // Navbat bilan: push va davriy tekshirish bir vaqtga to'g'ri kelsa, bitta xabar ikki marta chiqmasin
   const epoch = writes.current;
   const next = pulling.catch(() => {}).then(async () => {
     const key = await token.get();
     if (!key || (await saved.demo())) return;
 
-    const state = await api.state(false, await saved.lang(), 25);
+    const lang = await saved.lang();
+    // Queueing behind another refresh also spends the iOS background budget.
+    const seconds = deadline === undefined ? 25 : Math.min(8, Math.floor((deadline - Date.now()) / 1000));
+    if (seconds < 1 || epoch !== writes.current) return;
+    const state = await api.state(false, lang, seconds);
     await writes.run(async () => {
       if ((await token.get()) !== key || await saved.demo()) return;
       await saved.setState(state);
@@ -218,12 +222,13 @@ if (native) {
   // Push: serverda yangilik bor. Xabarning o'zida matn yo'q
   TaskManager.defineTask(PUSH_TASK, async () => {
     // Telefon endigina uyg'ongan yoki server yangilanayotgan bo'lishi mumkin: ikki marta qayta uriniladi
-    for (const wait of [3000, 8000, 0]) {
+    const deadline = Platform.OS === 'ios' ? Date.now() + 24_000 : undefined;
+    for (const wait of deadline ? [1000, 2000, 0] : [3000, 8000, 0]) {
       try {
-        await pull();
+        await pull(deadline);
         return;
       } catch (error) {
-        if (!wait || (error instanceof ApiError && error.code === 'signed_out')) return; // davriy tekshirish keyinroq oladi
+        if (!wait || (deadline && Date.now() + wait + 1000 > deadline) || (error instanceof ApiError && error.code === 'signed_out')) return; // davriy tekshirish keyinroq oladi
         await new Promise((resolve) => setTimeout(resolve, wait));
       }
     }
@@ -232,14 +237,15 @@ if (native) {
 
 /** Navbat bilan: Google manzilni almashtirgan paytda eskisi kechikib kelib, yangisini bosib ketmasin. */
 function sendPush(value: string) {
-  const next = sending.catch(() => {}).then(() => api.push(value));
+  // Server iPhone manzilini shu belgidan taniydi va Apple orqali yuboradi
+  const next = sending.catch(() => {}).then(() => api.push(Platform.OS === 'ios' ? `ios:${value}` : value));
   sending = next;
   return next;
 }
 
-/** Shu telefonning Firebase manzilini serverga beradi. Firebase yoki Google xizmatlari bo'lmasa, dastur pushsiz ishlayveradi. */
+/** Shu telefonning push manzilini (Android — Firebase, iPhone — Apple) serverga beradi. Bo'lmasa, dastur pushsiz ishlayveradi. */
 export async function startPush() {
-  const key = Platform.OS === 'android' && !(await saved.demo()) ? await token.get() : null;
+  const key = native && !(await saved.demo()) ? await token.get() : null;
   if (!key || key === pushKey) return; // shu kirish uchun manzil allaqachon berilgan
   try {
     await Notifications.registerTaskAsync(PUSH_TASK);
@@ -254,7 +260,7 @@ export async function startPush() {
 
 /** Google manzilni almashtirsa, yangisi yuboriladi. */
 export function watchPushToken(): () => void {
-  if (Platform.OS !== 'android') return () => {};
+  if (!native) return () => {};
   const subscription = Notifications.addPushTokenListener(({ data }) => {
     pushKey = null;
     void (async () => {

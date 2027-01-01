@@ -15,3 +15,12 @@ test('A partial refresh or bad cache cannot replace a usable snapshot', () => {
     assert.equal(usableState(value), false);
   }
 });
+
+test('Noto‘g‘ri ta’til belgisi darsni yashirib qo‘ymasligi kerak', () => {
+  const day = {...state.days[0]};
+  assert.ok(usableState({...state, days:[{...day, holiday:''}]}));
+  for (const holiday of [false, undefined, {}]) {
+    assert.equal(usableState({...state, days:[{...day, holiday}]}), false);
+    assert.equal(usableState({...state, changes:[{...state.changes[0], holiday}]}), false);
+  }
+});

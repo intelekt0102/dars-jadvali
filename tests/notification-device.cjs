@@ -1,6 +1,9 @@
 // Offline notification tests. tsx loads the actual module against fake device services.
 const assert = require("node:assert/strict");
 const Module=require('node:module');
+const platform = process.argv[2] || 'android';
+assert.ok(['android', 'ios'].includes(platform));
+const registered = [];
 const base=process.cwd()+'/src/';
 const {demoState}=require(base+'demo.ts');
 const original=Module._load;
@@ -26,9 +29,9 @@ class ApiError extends Error{constructor(code){super(code);this.code=code}}
 const saved={settings:async()=>({started:true,changes:true}),lang:async()=>'uz',tasks:async()=>[],demo:async()=>false,
  lastChange:async()=>lastChange,setLastChange:async x=>lastChange=x,lastMessage:async()=>lastMessage,setLastMessage:async x=>lastMessage=x,
  lastAdmin:async()=>lastAdmin,setLastAdmin:async x=>lastAdmin=x,setState:async()=>{savedCount++}};
-const api={state:async()=>{refresh++;if(failures-->0)throw new ApiError('offline');return state},push:async()=>{pushes++}};
+const api={state:async()=>{refresh++;if(failures-->0)throw new ApiError('offline');return state},push:async value=>{registered.push(value);pushes++}};
 let widget;
-const mocked={'expo-background-task':{},'expo-notifications':n,'expo-task-manager':{defineTask:(id,f)=>events[id]=f},'react-native':{Platform:{OS:'android'}},'./widget':{updateWidget(value){widget=value}},'./store':{api,ApiError,saved,token:{get:async()=>token}}};
+const mocked={'expo-background-task':{},'expo-notifications':n,'expo-task-manager':{defineTask:(id,f)=>events[id]=f},'react-native':{Platform:{OS:platform}},'./widget':{updateWidget(value){widget=value}},'./store':{api,ApiError,saved,token:{get:async()=>token}}};
 Module._load=function(key,...rest){return Object.hasOwn(mocked,key)?mocked[key]:original.call(this,key,...rest)};
 const m=require(base+'notify.ts');
 Module._load=original;
@@ -66,8 +69,28 @@ Module._load=original;
  assert.equal(shown.length,3);
  n.getPermissionsAsync=async()=>({granted:true});
  await m.startPush();await m.startPush();assert.equal(pushes,1);
+ const address = value => platform === 'ios' ? 'ios:' + value : value;
+ assert.deepEqual(registered, [address('device1')]);
+ const stopTokens=m.watchPushToken();
+ events.token({data:'device2'});
+ await new Promise(resolve=>setImmediate(resolve));
+ assert.deepEqual(registered, [address('device1'),address('device2')]);
+ stopTokens();
  const origTimer=global.setTimeout;global.setTimeout=(f,t)=>origTimer(f,0);
  failures=2;await events['push-sync']();assert.equal(refresh,3);assert.equal(savedCount,1);
+ if (platform === 'ios') {
+   const stateRequest=api.state, clock=Date.now;
+   let elapsed=0;
+   const timeouts=[];
+   Date.now=()=>clock()+elapsed;
+   global.setTimeout=(fn,ms)=>{elapsed+=ms;return origTimer(fn,0)};
+   api.state=async(_,lang,seconds)=>{timeouts.push(seconds);elapsed+=seconds*1000;throw new ApiError('offline')};
+   await events['push-sync']();
+   assert.deepEqual(timeouts,[8,8,5]);
+   assert.equal(elapsed,24000);
+   Date.now=clock;
+   api.state=stateRequest;
+ }
  global.setTimeout=origTimer;
  api.state=async()=>{token='demo2';return state};await events['push-sync']();assert.equal(savedCount,1);
  const {writes}=require(base+'session.ts');
@@ -81,5 +104,5 @@ Module._load=original;
  await m.rescheduleCurrent(session,state);
  await m.rescheduleCurrent(session,null);
  assert.equal(widget,null);assert.equal(scheduled.size,0);
- console.log("PASS simulated Android delivery, recovery, expiry and account changes");
+ console.log("PASS simulated", platform, "delivery, token rotation, recovery, expiry and account changes");
 })().catch(e=>{console.error(e);process.exitCode=1})

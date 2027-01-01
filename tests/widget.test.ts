@@ -3,7 +3,7 @@ import test from 'node:test';
 import { demoState } from '../src/demo';
 import { TEXTS } from '../src/texts';
 import type { State } from '../src/types';
-import { widgetFrames, type Frame } from '../src/widgetData';
+import { trimFrames, widgetFrames, type Frame } from '../src/widgetData';
 
 // Dushanba: 17:30, 18:45, 20:30
 const at = (text: string) => Date.parse(`${text}:00+05:00`);
@@ -89,4 +89,11 @@ test('Qisman eskirgan jadval dars yo‘q deb ko‘rsatilmaydi', () => {
   assert.equal(frame.side, 'UZ yangilanmagan');
   mixed.days = mixed.days.slice(0, 2);
   assert.equal(widgetFrames(mixed, tomorrow, TEXTS.ru)[0].note, 'UZ не обновлён');
+});
+
+test('iPhone uchun qirqilganda oxirida eski dars qolmaydi', () => {
+  assert.equal(trimFrames(frames, TEXTS.uz).length, Math.min(frames.length, 60));
+  const many = Array.from({ length: 80 }, (_, at): Frame => ({ at, title: '', side: '', rows: [], note: '' }));
+  const cut = trimFrames(many, TEXTS.uz);
+  assert.deepEqual([cut.length, cut[59].at, cut[59].note], [60, 59, TEXTS.uz.widgetStale]);
 });

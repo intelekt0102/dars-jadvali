@@ -6,7 +6,7 @@ import type { Texts } from './texts';
 import type { Day, State } from './types';
 
 export type Row = { time: string; text: string; kind: 'next' | 'now' | 'past' };
-export type Frame = { at: number; title: string; side: string; rows: Row[]; note: string };
+export type Frame = { at: number; title: string; side: string; partial?: boolean; rows: Row[]; note: string };
 
 const MINUTE = 60_000;
 const DAY = 24 * 60 * MINUTE;
@@ -80,7 +80,7 @@ export function widgetFrames(state: State | null, now: number, t: Texts): Frame[
       || !today || (today.perSite && (!today.perSite[site] || today.perSite[site]?.stale)));
     if (missing) {
       const warning = t.widgetPartial(missing.site);
-      if (frame.rows.length) frame.side = warning;
+      if (frame.rows.length) { frame.side = warning; frame.partial = true; }
       else frame.note = warning;
     }
     const previous = frames[frames.length - 1];
@@ -89,4 +89,11 @@ export function widgetFrames(state: State | null, now: number, t: Texts): Frame[
 
   frames[0].at = 0; // telefon soati biroz orqaga surilsa ham birinchi kadr ko'rinadi
   return [...frames, note(end, end === paidUntil ? t.widgetLocked : t.widgetStale)];
+}
+
+const MAX_IPHONE = 60;
+
+/** iPhone vidjeti ko'p kadrni ko'tarmaydi: ortig'i qirqiladi, lekin oxirida eski darslar emas, «eskirgan» yozuvi turadi. */
+export function trimFrames(frames: Frame[], t: Texts): Frame[] {
+  return frames.length <= MAX_IPHONE ? frames : [...frames.slice(0, MAX_IPHONE - 1), note(frames[MAX_IPHONE - 1].at, t.widgetStale)];
 }

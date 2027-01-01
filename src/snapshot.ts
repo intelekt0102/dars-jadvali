@@ -13,7 +13,7 @@ export function usableState(value: unknown): value is State {
   const state = value as Partial<State>;
   return stamp(state.now) && optionalTime(state.until) && typeof state.premium === 'boolean'
     && Array.isArray(state.sites) && state.sites.every(s => s && site(s.site) && optionalTime(s.updated))
-    && Array.isArray(state.days) && state.days.every(d => d && day(d.date)
+    && Array.isArray(state.days) && state.days.every(d => d && day(d.date) && (d.holiday === null || string(d.holiday))
       && (d.perSite === undefined || (d.perSite && typeof d.perSite === 'object' && !Array.isArray(d.perSite)
         && Object.entries(d.perSite).every(([key, value]) => site(key) && value && typeof value.stale === 'boolean'
           && Array.isArray(value.marks) && value.marks.every(string))))
@@ -21,7 +21,7 @@ export function usableState(value: unknown): value is State {
       && Array.isArray(d.lessons) && d.lessons.every(l => l && site(l.site)
         && [l.id, l.title, l.time, l.course, l.teacher].every(string)
         && optionalTime(l.start) && optionalTime(l.end)))
-    && Array.isArray(state.changes) && state.changes.every(c => c && day(c.day)
+    && Array.isArray(state.changes) && state.changes.every(c => c && day(c.day) && (c.holiday === null || string(c.holiday))
       && Number.isSafeInteger(c.id) && [c.added, c.moved, c.removed].every(items =>
         Array.isArray(items) && items.every(item => item && string(item.title) && string(item.time)))
       && (c.changed == null || (Array.isArray(c.changed) && c.changed.every(item =>

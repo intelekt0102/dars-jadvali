@@ -18,6 +18,7 @@ import { askPermission, handleAdmin, handleChanges, handleMessages, hasPermissio
 import { LoginScreen, PremiumScreen, ResultsScreen, SettingsScreen, SupportScreen, TodayScreen, WeekScreen } from './src/screens';
 import { api, ApiError, DEFAULT_SETTINGS, saved, token } from './src/store';
 import { TEXTS } from './src/texts';
+import { checkUpdate } from './src/update';
 import type { ChatMessage, Lang, Results, Settings, Site, State } from './src/types';
 import { C, Icon, T } from './src/ui';
 import { addWidget, canOfferWidget, hasWidget } from './src/widget';
@@ -181,6 +182,8 @@ export default function App() {
     })().catch(() => setReady(true));
   }, []);
 
+  useEffect(() => { if (ready) checkUpdate(); }, [ready]);
+
   const signedIn = !!state;
   const full = !state || !!adding;
 
@@ -214,7 +217,7 @@ export default function App() {
       if (!canOfferWidget()) return;
       Alert.alert(t.widgetAdd, t.widgetAsk, [
         { text: t.widgetLater, style: 'cancel' },
-        { text: t.yes, onPress: () => { if (!outdated() && !addWidget()) info(t.widgetHow); } },
+        { text: t.yes, onPress: () => { if (!outdated() && !addWidget()) info(Platform.OS === 'ios' ? t.widgetHowIphone : t.widgetHow); } },
       ]);
       await saved.setWidgetAsked().catch(() => undefined);
     }, 2500);
@@ -240,6 +243,7 @@ export default function App() {
       if (status !== 'active') return;
       setNow(Date.now());
       hasPermission().then(setAllowed);
+      checkUpdate();
       sync(false);
       if (live.current.signedIn && !live.current.demo) startPush();   // oldin ulana olmagan bo'lsa
     });
@@ -350,7 +354,7 @@ export default function App() {
       const next = demoState(Date.now(), lang);
       setState(next);
       await reschedule(next).catch(() => {});
-    } catch { setLoginError('other'); }
+    } catch (error) { console.warn('Namuna ochilmadi', error); setLoginError('other'); }
     finally { ref.loggingIn = false; }
   };
 
@@ -441,7 +445,7 @@ export default function App() {
                   t={t} state={state} now={now} settings={settings} allowed={allowed} demo={demo}
                   onSettings={changeSettings} onAllow={allow}
                   onTest={async () => { if (!(await askPermission())) { setAllowed(false); return; } await testReminder(); info(t.testSent); }}
-                  onWidget={hasWidget ? () => { if (!addWidget()) info(t.widgetHow); } : null}
+                  onWidget={hasWidget ? () => { if (!addWidget()) info(Platform.OS === 'ios' ? t.widgetHowIphone : t.widgetHow); } : null}
                   onPremium={() => setPremiumOpen(true)}
                   onSupport={() => setSupportOpen(true)}
                   onAdmin={() => setAdmin('panel')}
