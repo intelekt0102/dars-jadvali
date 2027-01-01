@@ -34,7 +34,7 @@ jobs:
       - run: npm run check
       # Ilova kodi o'zgarmagan bo'lsa (faqat sinov o'zgarganda), tayyor yig'ma ishlatiladi
       - id: yigma
-        uses: actions/cache@v4
+        uses: actions/cache/restore@v4
         with:
           path: tayyor
           key: iphone-${{ hashFiles('src/**', 'App.tsx', 'index.*', 'app.json', 'app.config.js', 'package-lock.json', 'modules/**', 'assets/**') }}
@@ -62,6 +62,12 @@ jobs:
           ls "$APP" | grep -i privacy || true
           for X in "$APP"/PlugIns/*.appex; do echo "::notice::Vidjet yig'ildi: $(basename "$X") $(plutil -extract CFBundleIdentifier raw "$X/Info.plist")"; plutil -p "$X/Info.plist" | grep -E "CFBundleIdentifier|CFBundleShortVersion|MinimumOS|widgetkit"; done
           ls -d "$APP"/PlugIns/*.appex > /dev/null
+      # Darhol saqlanadi: sinov yiqilsa ham, keyingi urinish qayta yig'maydi
+      - uses: actions/cache/save@v4
+        if: steps.yigma.outputs.cache-hit != 'true'
+        with:
+          path: tayyor
+          key: ${{ steps.yigma.outputs.cache-primary-key }}
       - name: Ishga tushirish va ekranlar
         run: |
           APP=$(ls -d "$PWD"/tayyor/*.app)
@@ -75,8 +81,8 @@ jobs:
           curl -Ls "https://get.maestro.mobile.dev" | bash
           mkdir -p shots && cd shots
           run() { "$HOME/.maestro/bin/maestro" --device "$UDID" test ../.maestro/iphone.yaml 2>&1 | tee sinov.log; return ${PIPESTATUS[0]}; }
-          # Maestro ba'zan GitHub mashinasida ishga tusha olmaydi: bu ilova xatosi emas, bir marta qaytariladi
-          run || { grep -q "driver did not start\|DriverTimeout\|XCTestDriver" sinov.log && { echo "::notice::Maestro qayta ishga tushirildi"; run; }; } || FAILED=1
+          # Maestro ba'zan o'zi uzilib qoladi. Biror qadam FAILED bo'lsa — ilova xatosi, qaytarilmaydi; FAILED yo'q bo'lsa — vosita xatosi, bir marta qaytariladi
+          run || { ! grep -q "FAILED" sinov.log && { echo "::notice::Maestro o'zi uzildi, qayta ishga tushirildi"; run; }; } || FAILED=1
           grep -E "FAILED|Assertion" sinov.log | head -5 | sed 's/^/::error::/' || true
           if [ -n "$FAILED" ]; then
             xcrun simctl spawn "$UDID" log show --last 6m --style compact --predicate 'process == "KazanSchedule" AND (category == "javascript" OR subsystem == "com.facebook.react.log")' | cut -c1-300 | tail -25
