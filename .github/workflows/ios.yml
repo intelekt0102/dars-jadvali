@@ -11,6 +11,8 @@ permissions:
 
 jobs:
   simulator:
+    # [ios-test] push'dagi OXIRGI commit matnida bo'lsin va push yuqoridagi paths'dan biriga tegsin, aks holda sinov jim o'tkazib yuboriladi.
+    # «not acquired by Runner» — GitHub'da bo'sh Mac yo'q, kod xatosi emas: keyinroq qayta boshlanadi.
     # Development pushes need an explicit request. Skipped jobs cannot cancel a running simulator.
     if: github.event_name == 'workflow_dispatch' || github.ref == 'refs/heads/testing' || contains(github.event.head_commit.message, '[ios-test]')
     concurrency:
