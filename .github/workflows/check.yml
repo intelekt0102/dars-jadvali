@@ -34,3 +34,9 @@ jobs:
           cache: npm
       - run: npm ci --prefer-offline --no-audit --no-fund
       - run: npm run check
+      # iPhone qismi macOS'siz: vidjet chizmasi va paket ichida vidjet borligi
+      - run: node node_modules/expo-widgets/scripts/build-bundle.mjs "$PWD"
+      - run: node tests/widget-iphone.cjs
+      - run: |
+          npx expo export --platform ios --no-bytecode --output-dir /tmp/ios
+          grep -rqF KazanLessons /tmp/ios/_expo/static/js/ios || { echo "::error::iPhone paketida vidjet yo'q (widget.ios.ts tanlanmagan)"; exit 1; }
